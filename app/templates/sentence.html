@@ -1,0 +1,6 @@
+{% extends 'study_base.html' %}{% block title %}Write a sentence – Vocab{% endblock %}{% block mode %}study use{% endblock %}{% block colour %}#c9400f{% endblock %}
+{% block main %}<div class="stage"><h1 class="kicker">Use the word that means…</h1><p class="ask">{{ cue }}</p></div>
+<form method="post" action="/sentence/{{ word.id }}" class="sheet stack" data-once="Checking…"><input type="hidden" name="situation" value="{{ situation }}">
+<div class="fact"><h3>Write about</h3><p>{{ situation }}</p></div>
+<label>Your sentence <small>Something true, in your own words</small><textarea name="text" rows="4" required autofocus maxlength="2000"></textarea></label>
+<button class="primary wide">Check</button><p class="muted">Only this first attempt counts towards internalising the word.</p></form>{% endblock %}

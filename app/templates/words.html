@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% block title %}Words – Vocab{% endblock %}
+{% block main %}
+<div class="title-row"><h1>Words</h1><p class="muted">{{ total }} {{ 'word' if total == 1 else 'words' }}</p></div>
+<form class="search" role="search"><input type="hidden" name="show" value="{{ show }}">{% if tag %}<input type="hidden" name="tag" value="{{ tag }}">{% endif %}
+{{ icon('search') }}<input type="search" name="q" value="{{ q }}" placeholder="Search words, meanings and notes" aria-label="Search"><button>Search</button></form>
+<nav class="filters" aria-label="Filter">{% for v, l in [('', 'All'), ('recognise', 'Recognise'), ('use', 'Use'), ('internalised', 'Internalised'), ('starred', 'Starred'), ('saved', 'Saved only'), ('todo', 'No definition')] %}<a href="?{{ {'q': q, 'show': v, 'tag': tag}|urlencode }}" {{ 'aria-current=true' if v == show }}>{{ l }}</a>{% endfor %}</nav>
+{% if tags %}<nav class="filters tags" aria-label="Tags">{% for t in tags %}<a href="?{{ {'q': q, 'show': show, 'tag': '' if t == tag else t}|urlencode }}" {{ 'aria-current=true' if t == tag }}>#{{ t }}</a>{% endfor %}</nav>{% endif %}
+{% if show == 'todo' and ai_on and words %}<form method="post" action="/words/describe-missing"><button class="primary">Look up all missing definitions with AI</button></form>{% endif %}
+{% if words %}<ul class="rows catalogue">{% for w in words %}
+<li><a href="/words/{{ w.id }}"><strong>{{ w.term }}{% if w.starred %}<span class="starred" title="Useful in my writing">{{ icon('star') }}</span>{% endif %}</strong>
+<span class="muted">{{ w.definition or ('Check the spelling' if w.ai_state == 'spelling' else 'Looking it up…' if w.ai_state == 'pending' and ai_on else 'No definition yet') }}</span></a>
+<span class="chip {{ 'c-plain' if w.status == 'saved' else 'c-use' if w.track == 'use' else 'c-recognise' }}">{% if w.status != 'saved' %}<span class="sr">{{ w.track }}, </span>{% endif %}{{ w.stage }}</span></li>{% endfor %}</ul>
+{% else %}<p class="empty">Nothing matches. <a href="/words">Show all words</a> or <a href="/add">add one</a>.</p>{% endif %}
+<p class="pager">{% if start %}<a class="button" href="?{{ {'q': q, 'show': show, 'tag': tag, 'start': [start - size, 0]|max}|urlencode }}">Newer</a>{% endif %}
+{% if start + size < total %}<a class="button" href="?{{ {'q': q, 'show': show, 'tag': tag, 'start': start + size}|urlencode }}">Older</a>{% endif %}</p>
+{% endblock %}

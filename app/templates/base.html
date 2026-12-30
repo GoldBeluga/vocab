@@ -1,0 +1,29 @@
+{% from '_icons.html' import icon %}{% set path = request.url.path %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="{% block colour %}#eff1f6{% endblock %}">
+<title>{% block title %}Vocab{% endblock %}</title>
+<link rel="icon" href="/static/icon.svg">
+<link rel="preload" href="/static/fonts/bricolage-grotesque-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body class="{% block mode %}{% endblock %}">
+{% block nav %}
+<a class="skip" href="#main">Skip to content</a>
+<header class="side">
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="" width="32" height="32">Vocab</a>
+  <a class="button primary add" href="/add">{{ icon('add') }}<span>Add word</span></a>
+  <nav aria-label="Main">
+  {% for url, name, label in [('/', 'today', 'Today'), ('/words', 'words', 'Words'), ('/write', 'write', 'Write'), ('/settings', 'settings', 'Settings')] %}
+    <a href="{{ url }}" {{ 'aria-current=page' if (path == url or (url != '/' and path.startswith(url))) }}>{{ icon(name) }}<span>{{ label }}</span></a>{% endfor %}
+  </nav>
+</header>{% endblock %}
+<main id="main">
+{% if msg %}<p class="toast" role="status">{{ msg }}</p>{% endif %}
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{% extends 'study_base.html' %}{% import '_macros.html' as m %}{% block title %}Study – Vocab{% endblock %}{% block mode %}study {{ word.track }}{% endblock %}{% block colour %}{{ '#c9400f' if word.track == 'use' else '#2f49e5' }}{% endblock %}
+{% block main %}
+{% if hint %}<p class="toast" role="status">{{ hint }}</p>{% endif %}
+<form method="post" action="/study/card/{{ card.id }}" id="answer">
+<input type="hidden" name="seen" value="{{ card.seen }}"><input type="hidden" name="shown" value="{{ shown }}"><input type="hidden" name="response_ms" value="0">
+<div class="stage">
+{% if card.phase != 'review' %}<p class="kicker">{{ 'New today' if card.phase == 'learn' else 'Missed earlier today' }}</p>{% endif %}
+{% if card.direction == 'produce' %}
+  <h1 class="kicker">Which word?</h1><p class="ask">{{ ask.definition }}</p>
+  {% if ask.cue %}<p class="cue">{{ ask.cue }}</p>{% endif %}
+</div><div class="sheet stack">
+  <label>{{ 'Fill the gap' if ask.cue else 'Type the word' }} <small>Spelling counts</small><input class="answer-input" name="typed" required autofocus autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200"></label>
+  <div class="actions fill"><button class="primary">Check</button><button name="typed" value="" formnovalidate>I don’t know</button></div></div>
+{% else %}
+  {{ m.heading(word) }}
+  {% if ask.example %}<p class="cue">{{ ask.example|highlight }}</p>{% endif %}
+</div><div class="sheet stack">
+  {% if ask.type_it %}<label>What does it mean? <textarea name="typed" rows="2" autofocus maxlength="2000"></textarea></label>{% else %}<p class="think">Say the meaning to yourself first.</p>{% endif %}
+  <button type="button" class="primary wide" id="reveal" {{ 'autofocus' if not ask.type_it }}>Show meaning</button>
+  <div id="back" class="stack" tabindex="-1" hidden>
+    <p class="definition">{{ word.definition }}</p>
+    {% if word.source %}<div class="fact"><h3>Where you found it</h3><p>{{ word.source|highlight }}</p></div>{% endif %}
+    {% if word.hook or word.note %}<div class="fact"><h3>Hook</h3><p>{{ [word.hook, word.note]|select|join(' · ') }}</p></div>{% endif %}
+    {% if word.track == 'use' and word.key_ideas %}
+    <fieldset class="ideas"><legend>Tick what your answer included</legend>{% for idea in word.key_ideas %}<label class="check"><input type="checkbox" class="idea"> {{ idea }}</label>{% endfor %}</fieldset>
+    <input type="hidden" name="ideas" value="0">{% endif %}
+    <div class="actions fill"><button name="result" value="right" class="primary" id="right" data-key="1">I had it <kbd>1</kbd></button><button name="result" value="wrong" id="wrong" data-key="2">I missed it <kbd>2</kbd></button></div>
+    <p class="muted">Be strict: vague counts as missed.</p>
+  </div></div>
+{% endif %}
+</form>{% endblock %}

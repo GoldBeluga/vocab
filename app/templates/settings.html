@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block title %}Settings – Vocab{% endblock %}
+{% block main %}<div class="narrow"><h1>Settings</h1>
+<form method="post" class="stack">
+<section class="panel stack"><h2>Each day</h2>
+<div class="pair"><label>New Recognise words <input required name="new_recognise" inputmode="numeric" value="{{ s.new_recognise }}"></label>
+<label>New Use words <input required name="new_use" inputmode="numeric" value="{{ s.new_use }}"></label></div>
+<label>Most reviews in a day <small>After a break, the rest wait and new words pause.</small><input required name="max_reviews" inputmode="numeric" value="{{ s.max_reviews }}"></label>
+<label>Most sentences in a day <input required name="max_sentences" inputmode="numeric" value="{{ s.max_sentences }}"></label>
+</section><section class="panel stack"><h2>Gaps between reviews, in days</h2>
+<label>Recognise <small>The last gap repeats. Default: {{ defaults.recognise_gaps|join(', ') }}</small><input required name="recognise_gaps" value="{{ s.recognise_gaps|join(', ') }}"></label>
+<label>Use <small>The last gap repeats until the word is internalised. Default: {{ defaults.use_gaps|join(', ') }}</small><input required name="use_gaps" value="{{ s.use_gaps|join(', ') }}"></label>
+<label>Use, once internalised <input required name="internalised_gap" inputmode="numeric" value="{{ s.internalised_gap }}"></label>
+</section><section class="panel stack"><h2>Reminder</h2>
+<label>Time <small>{{ timezone }} time</small><input type="time" name="reminder_time" value="{{ s.reminder_time }}" required></label>
+</section><button class="primary wide">Save settings</button></form>
+{% if telegram_on %}<form method="post" action="/settings/test-reminder"><button>Send a test message</button></form>{% else %}<p class="muted">Reminders are off. Set up Telegram in the .env file to turn them on.</p>{% endif %}
+<section class="panel"><h2>AI</h2><p>{% if ai_on %}On, using {{ model }}. Words, sentences and free writing you submit are sent to the Claude API.{% else %}Off. Nothing you write leaves this app. Add ANTHROPIC_API_KEY to the .env file to turn it on.{% endif %}</p></section>
+<section class="panel"><h2>Your data</h2><p><a href="/export.csv">Words as CSV</a> · <a href="/export.json">Everything as JSON</a>. A daily backup is kept for 14 days in the data folder.</p></section>
+{% if locked %}<form method="post" action="/logout"><button>Sign out</button></form>{% endif %}</div>{% endblock %}

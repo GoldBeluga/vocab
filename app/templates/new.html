@@ -1,0 +1,6 @@
+{% extends 'study_base.html' %}{% import '_macros.html' as m %}{% block title %}New word – Vocab{% endblock %}{% block mode %}study {{ word.track }}{% endblock %}{% block colour %}{{ '#c9400f' if word.track == 'use' else '#2f49e5' }}{% endblock %}
+{% block main %}<div class="stage"><p class="kicker">New word{{ ' for writing' if word.track == 'use' }}</p>{{ m.heading(word) }}</div>
+<div class="sheet">{{ m.entry(word) }}
+<form method="post" action="/study/new/{{ word.id }}" class="actions fill"><button class="primary" name="action" value="learn" data-key="Enter">Learn it</button><button name="action" value="save">Just save it</button></form>
+<p class="muted">Say it aloud once. You will recall it twice today.</p></div>
+{% endblock %}

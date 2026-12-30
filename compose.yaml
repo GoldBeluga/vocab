@@ -1,0 +1,16 @@
+services:
+  vocab:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        format: raw # so that a $ in a password is kept as it is
+    ports:
+      # Only this computer can open the app. To reach it from other devices,
+      # set APP_PASSWORD and BIND_ADDRESS=0.0.0.0 in .env.
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8000}:8000"
+    volumes:
+      - vocab-data:/data
+
+volumes:
+  vocab-data:

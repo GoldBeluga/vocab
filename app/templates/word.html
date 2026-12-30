@@ -1,0 +1,35 @@
+{% extends 'base.html' %}{% import '_macros.html' as m %}{% from '_icons.html' import icon %}{% block title %}{{ word.term }} – Vocab{% endblock %}
+{% block main %}
+<section class="word-head {{ 'c-plain' if word.status == 'saved' else 'c-use' if word.track == 'use' else 'c-recognise' }}">
+<p class="chips"><span class="chip">{{ 'Use' if word.track == 'use' else 'Recognise' }}</span><span class="chip">{{ stage }}</span>
+{% if word.tags %}{% for t in word.tags.split(', ') %}<a class="chip" href="/words?tag={{ t|urlencode }}">#{{ t }}</a>{% endfor %}{% endif %}
+</p><form method="post" action="/words/{{ word.id }}/star"><button class="round{{ ' lit' if word.starred }}" aria-pressed="{{ 'true' if word.starred else 'false' }}" aria-label="Useful in my writing" title="Useful in my writing">{{ icon('star') }}</button></form>
+{{ m.heading(word) }}</section>
+{% if word.ai_state == 'spelling' %}<div class="notice"><p>Did you mean “{{ word.ai_message }}”? This word waits until you decide.</p>
+<form method="post" action="/words/{{ word.id }}/spelling" class="actions"><button class="primary" name="accept" value="1">Use “{{ word.ai_message }}”</button><button name="accept" value="">Keep “{{ word.term }}”</button></form></div>
+{% elif word.ai_state == 'pending' and ai_on %}<p class="notice" data-refresh="{{ 30 if word.ai_message else 4 }}">{{ word.ai_message or 'Looking it up… this page updates itself.' }}{{ ' It will be tried again by itself.' if word.ai_message }}</p>
+{% elif word.ai_message %}<p class="notice">{{ word.ai_message }}</p>{% endif %}
+<div class="columns">
+<div class="entry">
+{% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet, so this word cannot be studied.</p>{% endif %}
+<div class="actions">
+<a class="button" href="/words/{{ word.id }}/edit">Edit</a>
+{% if ai_on and word.ai_state != 'pending' %}<form method="post" action="/words/{{ word.id }}/describe"><button>Fill gaps with AI</button></form>{% endif %}
+<form method="post" action="/words/{{ word.id }}/track"><input type="hidden" name="track" value="{{ 'recognise' if word.track == 'use' else 'use' }}"><button>Move to {{ 'Recognise' if word.track == 'use' else 'Use' }}</button></form>
+<form method="post" action="/words/{{ word.id }}/status"><input type="hidden" name="status" value="{{ 'queued' if word.status == 'saved' else 'saved' }}"><button>{{ 'Study this word' if word.status == 'saved' else 'Pause reviews' }}</button></form>
+</div>
+{% if sentences %}<h2>Your sentences</h2><ul class="log">{% for s in sentences %}<li><a href="/sentence/result/{{ s.id }}">{{ s.text }}</a><span class="muted">{{ s.day }} · {{ 'not checked' if s.passed is none else 'passed' if s.passed else 'not passed' }}</span></li>{% endfor %}</ul>{% endif %}
+{% if uses %}<h2>Used for real</h2><ul class="log">{% for u in uses %}<li>{{ u.text }}<span class="muted">{{ u.day }}{{ ' · free writing' if u.writing_id }}</span></li>{% endfor %}</ul>{% endif %}
+</div>
+<aside>
+{% if word.track == 'use' %}<section class="panel"><h2>Road to internalised</h2>
+<ul class="road">{% for c in checklist %}<li><span>{{ c.label }}</span><span class="pips" role="img" aria-label="{{ c.have }} of {{ c.need }}">{% for i in range(c.need) %}<i class="{{ 'on' if i < c.have }}"></i>{% endfor %}</span></li>{% endfor %}</ul></section>{% endif %}
+{% if cards and word.status == 'active' %}<section class="panel"><h2>Next reviews</h2><dl class="next">
+{% for key, label in [('meaning', 'Recall the meaning'), ('produce', 'Recall the word')] %}{% if key in cards and (key == 'meaning' or word.track == 'use') %}
+<div><dt>{{ label }}{% for h in history if h.direction == key %}<span class="muted">{{ h.ok }} of {{ h.n }} right</span>{% endfor %}</dt><dd>{{ cards[key].due }}</dd></div>{% endif %}{% endfor %}
+{% if word.track == 'use' and word.sentence_due %}<div><dt>Write a sentence</dt><dd>{{ word.sentence_due }}</dd></div>{% endif %}</dl></section>{% endif %}
+<section class="panel"><h2>Used it for real?</h2>
+<form method="post" action="/words/{{ word.id }}/uses" class="stack">
+<label>What you wrote or said <small>Only if nothing prompted you</small><textarea name="text" rows="3" required maxlength="8000"{{ ' autofocus' if use_error }}>{{ use_text }}</textarea></label>{% if use_error %}<p class="error" role="alert">{{ use_error }}</p>{% endif %}<button>Log it</button></form></section>
+</aside></div>
+{% endblock %}

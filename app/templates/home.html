@@ -1,0 +1,48 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block main %}
+{% if not total %}
+<section class="hero"><h1 class="hero-title">Start with one word you met this week.</h1>
+<p>Add it with the sentence you found it in, or paste a whole list.</p>
+<a class="button light" href="/add">Add your first word {{ icon('arrow') }}</a></section>
+{% else %}
+<section class="hero{{ ' clear' if not due.total }}">
+  {% if due.total %}
+  <h1><span class="big">{{ due.total }}</span> <span>left today</span></h1>
+  <ul class="split"><li><b>{{ due.review + due.again }}</b> to recall</li><li><b>{{ due.new }}</b> new</li><li><b>{{ due.sentences }}</b> to write</li></ul>
+  <a class="button light" href="/study">{{ 'Carry on' if due.done else 'Start studying' }} {{ icon('arrow') }}</a>
+  {% else %}<h1 class="hero-title">All done for today.</h1><p>{{ due.done }} answered. Extra recall now would add little.</p>
+  <a class="button light" href="/add">Add words {{ icon('add') }}</a>{% endif %}
+</section>
+{% if due.held_back %}<p class="notice">{{ due.held_back }} more are waiting past your daily limit. No new words are added until you catch up.</p>{% endif %}
+{% if undefined %}<a class="notice" href="/words?show=todo">{{ undefined }} queued {{ 'word needs' if undefined == 1 else 'words need' }} a definition before you can study {{ 'it' if undefined == 1 else 'them' }}. <b>Add definitions</b></a>{% endif %}
+{% if writing %}<a class="banner c-use" href="/write"><span>This week’s free writing is ready</span>{{ icon('arrow') }}</a>{% endif %}
+
+<div class="grid">
+<section class="panel wide-panel">
+  <h2>{{ total }} {{ 'word' if total == 1 else 'words' }} collected</h2>
+  {% set ns = namespace(x=0) %}
+  <svg class="stagebar" viewBox="0 0 1000 28" preserveAspectRatio="none" aria-hidden="true">{% for name, n in progress.stages.items() if n %}{% set w = 1000 * n / total %}<rect class="s-{{ name|lower|replace(' ', '-') }}" x="{{ ns.x }}" y="0" width="{{ [w - 4, 2]|max }}" height="28"><title>{{ name }}: {{ n }}</title></rect>{% set ns.x = ns.x + w %}{% endfor %}</svg>
+  <dl class="stages">{% for name, n in progress.stages.items() %}<div><dt><i class="s-{{ name|lower|replace(' ', '-') }}"></i>{{ name }}</dt><dd>{{ n }}</dd></div>{% endfor %}</dl>
+</section>
+
+<section class="panel">
+  <h2>{{ progress.days }} of 30 days practised</h2>
+  <ol class="days" aria-hidden="true">{% for d in progress.calendar %}<li class="{{ 'on' if d.on }}" title="{{ d.day.strftime('%a') }} {{ d.day.day }} {{ d.day.strftime('%b') }}: {{ 'practised' if d.on else 'no practice' }}"></li>{% endfor %}</ol>
+  {% if progress.recall %}<dl class="rates">{% for key, label in [('meaning', 'Meanings recalled'), ('produce', 'Words produced')] %}{% if key in progress.recall %}{% set ok, n = progress.recall[key] %}<div><dt>{{ label }}</dt><dd>{{ (100 * ok / n)|round|int }}%</dd></div>{% endif %}{% endfor %}</dl>{% endif %}
+</section>
+
+{% if progress.ahead|sum(attribute='n') %}<section class="panel">
+  <h2>Reviews coming up</h2>{% set top = progress.ahead|map(attribute='n')|max %}
+  <svg class="ahead" viewBox="0 0 420 150" role="img" aria-label="Reviews due in the next 14 days, most on one day: {{ top }}">
+  {% for d in progress.ahead %}{% set h = (100 * d.n / top)|round(1) %}{% set x = loop.index0 * 30 %}<g><title>{{ d.day.strftime('%A') }} {{ d.day.day }}: {{ d.n }} due</title><rect class="hit" x="{{ x }}" y="0" width="30" height="150"/>{% if d.n %}<path class="bar" d="M{{ x + 5 }} 125v-{{ [h, 5]|max - 4 }}q0-4 4-4h12q4 0 4 4v{{ [h, 5]|max - 4 }}z"/>{% if d.n == top %}<text class="value" x="{{ x + 15 }}" y="{{ 118 - h }}">{{ d.n }}</text>{% endif %}{% endif %}<text x="{{ x + 15 }}" y="144">{{ d.day.strftime('%a')[0] }}</text></g>{% endfor %}<path class="base" d="M0 125.500h420"/></svg>
+  <table class="sr"><caption>Reviews coming up</caption>{% for d in progress.ahead %}<tr><th scope="row">{{ d.day }}</th><td>{{ d.n }}</td></tr>{% endfor %}</table>
+</section>{% endif %}
+
+{% if suggested %}<section class="panel wide-panel">
+  <h2>Ready for writing?</h2><p class="muted">You recognise these well. Move over the ones you want to use yourself.</p>
+  <ul class="rows">{% for w in suggested %}<li><a href="/words/{{ w.id }}"><strong>{{ w.term }}</strong><span class="muted">{{ w.definition }}</span></a>
+  <form method="post" action="/words/{{ w.id }}/track"><input type="hidden" name="track" value="use"><input type="hidden" name="back" value="home"><button class="small c-use">Move to Use</button></form></li>{% endfor %}</ul>
+</section>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

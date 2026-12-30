@@ -1,0 +1,31 @@
+{% from '_icons.html' import icon %}
+{% macro facts(word) %}
+{% if word.collocations %}<div class="fact"><h3>Often with</h3><p>{{ word.collocations|join(', ') }}</p></div>{% endif %}
+{% if word.synonyms %}<div class="fact"><h3>Similar</h3><p>{{ word.synonyms|join(', ') }}</p></div>{% endif %}
+{% if word.hook %}<div class="fact"><h3>Memory hook</h3><p>{{ word.hook }}</p></div>{% endif %}
+{% if word.source %}<div class="fact"><h3>Where you found it</h3><p>{{ word.source|highlight }}</p></div>{% endif %}
+{% if word.note %}<div class="fact"><h3>Your note</h3><p>{{ word.note }}</p></div>{% endif %}
+{% endmacro %}
+
+{% macro entry(word) %}
+<p class="definition">{{ word.definition }}</p>
+{% if word.examples %}<ul class="examples">{% for e in word.examples %}<li>{{ e|highlight }}</li>{% endfor %}</ul>{% endif %}
+{{ facts(word) }}
+{% endmacro %}
+
+{% macro heading(word) %}
+<h1 class="term{{ ' long' if word.term|length > 12 }}{{ ' longer' if word.term|length > 22 }}">{{ word.term }}</h1>
+<p class="sound">{% if word.pronunciation %}<span>{{ word.pronunciation }}</span>{% endif %}{% if word.part_of_speech %}<span>{{ word.part_of_speech }}</span>{% endif %}
+<button type="button" class="round speak" data-say="{{ word.term }}" aria-label="Hear “{{ word.term }}”" hidden>{{ icon('sound') }}</button></p>
+{% endmacro %}
+
+{% macro track(word) %}<span class="chip {{ 'c-use' if word.track == 'use' else 'c-recognise' }}">{{ 'Use' if word.track == 'use' else 'Recognise' }}</span>{% endmacro %}
+
+{% macro verdict(f) %}
+<ul class="ticks across">
+{% for ok, label in [(f.correct_meaning, 'Meaning'), (f.shows_meaning, 'Shows you know it'), (f.fits_situation, 'Fits the situation'), (f.grammatical, 'Grammar'), (f.natural, 'Natural phrasing')] %}
+<li class="{{ 'yes' if ok else 'no' }}">{{ label }}<span class="sr">: {{ 'yes' if ok else 'no' }}</span></li>{% endfor %}
+</ul>
+{% if f.main_issue %}<p><strong>{{ f.main_issue }}</strong></p>{% endif %}
+<p>{{ f.explanation }}</p>
+{% endmacro %}

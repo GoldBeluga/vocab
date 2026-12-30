@@ -1,0 +1,5 @@
+{% extends 'study_base.html' %}{% import '_macros.html' as m %}{% block title %}Study – Vocab{% endblock %}{% block mode %}study {{ word.track }}{% endblock %}{% block colour %}#c9400f{% endblock %}
+{% block main %}<div class="stage"><p class="verdict" role="status">{% if verdict == 'right' %}Correct{% elif not typed %}Here it is{% elif verdict == 'close' %}Nearly: check the spelling{% else %}Not this time{% endif %}{% if typed and verdict != 'right' %} <s>{{ typed }}</s>{% endif %}</p>
+{{ m.heading(word) }}{% if form != word.term %}<p class="kicker">In the sentence: {{ form }}</p>{% endif %}</div>
+<div class="sheet">{{ m.entry(word) }}
+<div class="actions fill"><a class="button primary" href="/study" autofocus data-key="Enter">Continue</a></div></div>{% endblock %}

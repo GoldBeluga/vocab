@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% block title %}Sign in – Vocab{% endblock %}{% block mode %}study recognise{% endblock %}{% block colour %}#2f49e5{% endblock %}{% block nav %}{% endblock %}
+{% block main %}<div class="stage"><h1 class="term">Vocab</h1></div>
+<form method="post" class="sheet stack">
+<label>Password <input type="password" name="password" required autofocus autocomplete="current-password"></label>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<button class="primary wide">Sign in</button></form>{% endblock %}

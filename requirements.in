@@ -1,0 +1,7 @@
+anthropic
+fastapi
+httpx
+jinja2
+python-multipart
+tzdata
+uvicorn

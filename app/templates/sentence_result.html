@@ -1,0 +1,23 @@
+{% extends 'study_base.html' %}{% import '_macros.html' as m %}{% block title %}Your sentence – Vocab{% endblock %}
+{% block mode %}study use{% endblock %}{% block colour %}#c9400f{% endblock %}
+{% block main %}<div class="stage"><p class="kicker">{{ s.situation }}</p><p class="ask">{{ s.text }}</p>
+{% if s.passed is not none %}<p class="verdict" role="status">{{ 'Passed' if s.passed else 'Not yet' }}{{ ' (your decision)' if s.judge == 'overruled' }}</p>{% endif %}</div><div class="sheet">
+{% set f = s.feedback %}
+{% if s.passed is none %}
+  {% if f.error %}<p class="notice">{{ f.error }} Judge it yourself this time.</p>{% endif %}
+  <h2>Compare it with these</h2><p class="definition"><strong>{{ word.term }}</strong>: {{ word.definition }}</p>
+  <ul>{% for e in word.examples %}<li>{{ e|highlight }}</li>{% endfor %}</ul>
+  <form method="post" action="/sentence/result/{{ s.id }}/judge" class="stack"><fieldset><legend>Tick only what you are sure of</legend>
+  <label class="check"><input type="checkbox" name="checks" value="meaning"> It has exactly this meaning</label>
+  <label class="check"><input type="checkbox" name="checks" value="shows"> A reader could tell that I know the word</label>
+  <label class="check"><input type="checkbox" name="checks" value="grammar"> The grammar is right</label>
+  <label class="check"><input type="checkbox" name="checks" value="natural"> A careful native writer could have written it</label></fieldset><button class="primary wide">Save</button></form>
+{% else %}
+  {% if f.explanation is defined %}{{ m.verdict(f) }}{% elif f.main_issue %}<p>{{ f.main_issue }}</p><p class="definition">{{ word.definition }}</p>{% endif %}
+  {% if s.judge in ('ai', 'overruled') %}<form method="post" action="/sentence/result/{{ s.id }}/judge"><button class="quiet" name="overrule" value="{{ 'fail' if s.passed else 'pass' }}">{{ 'The AI is wrong: change to “not yet”' if s.passed else 'The AI is wrong: change to “passed”' }}</button></form>{% endif %}
+  {% if s.judge == 'missing' %}<form method="post" action="/sentence/result/{{ s.id }}/judge"><button class="quiet" name="overrule" value="used">I did use it, in another form</button></form>{% endif %}
+  {% if s.rewrite %}<h2>Your rewrite</h2><p class="cue">{{ s.rewrite }}</p>{% set r = s.rewrite_feedback %}{% if r.explanation is defined %}{{ m.verdict(r) }}{% elif r.error %}<p>{{ r.error }}</p>{% endif %}
+  {% elif not s.passed %}<h2>Rewrite it once</h2><form method="post" action="/sentence/result/{{ s.id }}/rewrite" class="stack" data-once="Checking…"><label>Better version <textarea name="text" rows="3" required maxlength="2000">{{ s.text }}</textarea></label><button class="primary wide">Check rewrite</button></form>{% endif %}
+  {% if (s.passed or s.rewrite) and f.model_sentence %}<h2>One good version</h2><p>{{ f.model_sentence }}</p>{% endif %}
+  <p class="actions fill"><a class="button {{ 'primary' if s.passed or s.rewrite }}" href="/study">Continue</a><a class="button" href="/words/{{ word.id }}">See {{ word.term }}</a></p>
+{% endif %}</div>{% endblock %}
