@@ -12,6 +12,8 @@
   <a class="button light" href="/study">{{ 'Carry on' if due.done else 'Start studying' }} {{ icon('arrow') }}</a>
   {% elif undefined and not due.done %}<h1 class="hero-title">Your words need definitions first.</h1><p>Then you can start studying them.</p>
   <a class="button light" href="{{ '/words?show=todo' if ai_on else '/ai' }}">{{ 'Add definitions' if ai_on else 'Ask AI for them' }} {{ icon('arrow') }}</a>
+  {% elif not due.done %}<h1 class="hero-title">Nothing is due right now.</h1><p>{% if looking %}AI is looking up {{ looking }} {{ 'word' if looking == 1 else 'words' }}.{% else %}Add words, or come back when the next ones are due.{% endif %}</p>
+  <a class="button light" href="/add">Add words {{ icon('add') }}</a>
   {% else %}<h1 class="hero-title">All done for today.</h1><p>{{ due.done }} answered. Extra recall now would add little.</p>
   <a class="button light" href="/add">Add words {{ icon('add') }}</a>{% endif %}
 </section>

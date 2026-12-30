@@ -1,6 +1,8 @@
 """Claude API calls: fill in word entries, check sentences, set and check free writing.
 
-Everything here is optional. Without an API key the app falls back to self-checking.
+Used only with an API key. Without one, entries, sentences and free writing go
+through exchange.py by copy and paste, writing prompts come from a fixed list and rewrites are not checked.
+Keep the instructions here and there in step.
 """
 import json
 import logging
@@ -25,9 +27,9 @@ class Entry(BaseModel):
     key_ideas: list[str] = Field(description="1-3 short, separate ideas a correct explanation must contain")
     part_of_speech: str
     pronunciation: str = Field(description="IPA, or empty for a phrase")
-    examples: list[str] = Field(description="3 varied, natural sentences that reveal the meaning, each using the word or phrase exactly once and unsplit")
+    examples: list[str] = Field(description="3 varied, natural sentences that reveal the meaning, each using the word or phrase exactly once and unsplit. Fill placeholders such as 'someone' or 'sth' in naturally")
     synonyms: list[str] = Field(description="Up to 5 near-synonyms that would also fit the definition")
-    forms: list[str] = Field(description="All inflected forms, including irregular ones")
+    forms: list[str] = Field(description="Up to 12 inflected forms, irregular ones first. For a phrase, the whole phrase each time: 'took off', not 'took'")
     collocations: list[str] = Field(description="Up to 5 common word partners")
     hook: str = Field(description="Word parts or etymology, only if they really reveal the meaning, else empty")
     situations: list[str] = Field(description="5 different everyday or work situations to write about in which the word fits, never naming the word or its synonyms")
@@ -42,7 +44,6 @@ class SentenceCheck(BaseModel):
     main_issue: str = Field(description="The single most important problem, or empty if there is none")
     explanation: str = Field(description="One or two sentences. State why it works or how to fix it, without rewriting it for them")
     model_sentence: str = Field(description="A different good sentence for the same situation")
-
 
     @property
     def passed(self) -> bool:

@@ -265,3 +265,8 @@ def test_cleared_definition_is_asked_again(limbo):
     with limbo.app.state.store.tx() as db:
         db.execute("UPDATE words SET definition = ''")
     assert len(tasks(limbo)["word"]) == 1
+
+
+def test_a_suggestion_equal_to_the_word_is_no_question(limbo):
+    page = paste(limbo, entry(first(limbo), spelling_suggestion="Limbo")).text
+    assert "Did you mean" not in page and "a state between two others" in page

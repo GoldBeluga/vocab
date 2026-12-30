@@ -1,6 +1,6 @@
 {% extends 'study_base.html' %}{% block title %}Done – Vocab{% endblock %}{% block mode %}study recognise{% endblock %}{% block colour %}#2f49e5{% endblock %}
 {% block main %}<div class="stage"><h1 class="term long">Done for today</h1>
-<p class="ask">{% if answered %}{{ answered }} {{ 'answer' if answered == 1 else 'answers' }}.{% else %}Nothing is due.{% endif %} Words come back just before they fade.</p></div>
+<p class="ask">{% if answered %}{{ answered }} {{ 'answer' if answered == 1 else 'answers' }}.{% else %}Nothing is due.{% endif %} Each word comes back when it is due.</p></div>
 <div class="sheet stack">
 {% if due.held_back %}<p>{{ due.held_back }} more are waiting past your daily limit, for tomorrow.</p>{% endif %}
 {% if writing %}<a class="button primary wide" href="/write">This week’s free writing</a>{% endif %}

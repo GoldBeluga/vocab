@@ -11,6 +11,7 @@
   <form method="post" action="/sentence/result/{{ s.id }}/judge" class="stack"><fieldset><legend>Tick only what you are sure of</legend>
   <label class="check"><input type="checkbox" name="checks" value="meaning"> It has exactly this meaning</label>
   <label class="check"><input type="checkbox" name="checks" value="shows"> A reader could tell that I know the word</label>
+  <label class="check"><input type="checkbox" name="checks" value="fits"> It is about the situation given</label>
   <label class="check"><input type="checkbox" name="checks" value="grammar"> The grammar is right</label>
   <label class="check"><input type="checkbox" name="checks" value="natural"> A careful native writer could have written it</label></fieldset><button class="{{ 'primary ' if ai_on }}wide">Save my verdict</button></form>
 {% else %}
@@ -18,7 +19,7 @@
   {% if s.judge in ('ai', 'overruled') %}<form method="post" action="/sentence/result/{{ s.id }}/judge"><button class="quiet" name="overrule" value="{{ 'fail' if s.passed else 'pass' }}">{{ 'The AI is wrong: change to “not yet”' if s.passed else 'The AI is wrong: change to “passed”' }}</button></form>{% endif %}
   {% if s.judge == 'missing' %}<form method="post" action="/sentence/result/{{ s.id }}/judge"><button class="quiet" name="overrule" value="used">I did use it, in another form</button></form>{% endif %}
   {% if s.rewrite %}<h2>Your rewrite</h2><p class="cue">{{ s.rewrite }}</p>{% set r = s.rewrite_feedback %}{% if r.explanation is defined %}{{ m.verdict(r) }}{% elif r.error %}<p>{{ r.error }}</p>{% endif %}
-  {% elif not s.passed %}<h2>Rewrite it once</h2><form method="post" action="/sentence/result/{{ s.id }}/rewrite" class="stack" data-once="Checking…"><label>Better version <textarea name="text" rows="3" required maxlength="2000">{{ s.text }}</textarea></label><button class="primary wide">Check rewrite</button></form>{% endif %}
+  {% elif not s.passed %}<h2>Rewrite it once</h2><form method="post" action="/sentence/result/{{ s.id }}/rewrite" class="stack" data-once="{{ 'Checking…' if ai_on else 'Saving…' }}"><label>Better version <textarea name="text" rows="3" required maxlength="2000">{{ s.text }}</textarea></label><button class="primary wide">{{ 'Check' if ai_on else 'Save' }} rewrite</button></form>{% endif %}
   {% if (s.passed or s.rewrite) and f.model_sentence %}<h2>One good version</h2><p>{{ f.model_sentence }}</p>{% endif %}
   <p class="actions fill"><a class="button {{ 'primary' if s.passed or s.rewrite }}" href="/study">Continue</a><a class="button" href="/words/{{ word.id }}">See {{ word.term }}</a></p>
 {% endif %}</div>{% endblock %}

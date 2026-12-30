@@ -4,7 +4,7 @@
 <form method="post" action="/study/card/{{ card.id }}" id="answer">
 <input type="hidden" name="seen" value="{{ card.seen }}"><input type="hidden" name="shown" value="{{ shown }}"><input type="hidden" name="response_ms" value="0">
 <div class="stage">
-{% if card.phase != 'review' %}<p class="kicker">{{ 'New today' if card.phase == 'learn' else 'Missed earlier today' }}</p>{% endif %}
+{% if card.phase != 'review' %}<p class="kicker">{{ 'New' if card.phase == 'learn' else 'Missed last time' }}</p>{% endif %}
 {% if card.direction == 'produce' %}
   <h1 class="kicker">Which word?</h1><p class="ask">{{ ask.definition }}</p>
   {% if ask.cue %}<p class="cue">{{ ask.cue }}</p>{% endif %}

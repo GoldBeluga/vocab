@@ -5,7 +5,7 @@ A card asks for one direction of one word: "meaning" (word -> meaning) or
 
     learn    first day: recall correctly twice in a row
     review   waiting for its due day; next_step is the gap it earns next
-    relearn  missed today: asked again until right, then back tomorrow
+    relearn  missed: asked again until right, then back the next day
 """
 import json
 from datetime import date, timedelta

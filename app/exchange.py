@@ -85,20 +85,20 @@ Write a dictionary entry for `term`, in the sense used in `source_sentence`. If 
 - `key_ideas`: 1 to 3 short, separate ideas that a correct explanation must contain.
 - `part_of_speech`, and `pronunciation` in IPA ("" for a phrase).
 - `examples`: 3 varied, natural sentences that reveal the meaning, each using the term exactly once and unsplit. If the term contains a placeholder such as "someone" or "sth", fill it in naturally.
-- `synonyms`: up to 5. `collocations`: up to 5 common word partners. `forms`: up to 12 inflected forms, irregular ones first. For a phrase, write the whole phrase each time: "took off", not "took".
+- `synonyms`: up to 5 near-synonyms that also fit the definition. `collocations`: up to 5 common word partners. `forms`: up to 12 inflected forms, irregular ones first. For a phrase, write the whole phrase each time: "took off", not "took".
 - `hook`: word parts or etymology, only if they really reveal the meaning, otherwise "".
-- `situations`: 5 different everyday situations to write about in which the term fits, never naming the term or a synonym.
+- `situations`: 5 different everyday or work situations to write about in which the term fits, never naming the term or a synonym.
 """,
     "sentence": """## Items whose id starts with `sentence-`
 
-I wrote `sentence` to practise `term`, in the sense given by `meaning`, about `situation`. Judge it strictly and honestly. Do not praise weak work. Equally, do not invent faults: a sentence that is correct and idiomatic passes even if you would have phrased it differently.
+I wrote `sentence` to practise `term`, in the sense given by `meaning`, about `situation`. Judge it strictly and honestly. Do not praise weak work. Equally, do not invent faults: a sentence that is correct and idiomatic passes even if you would have phrased it differently, and style preferences are not errors.
 
 - `term`: repeat it exactly as given.
 - `correct_meaning`: true or false. Is the term used in this sense?
 - `shows_meaning`: true only if a reader could tell from the sentence that I know the word. A bare "He was X" is false.
 - `fits_situation`: is it recognisably about the situation?
 - `grammatical`: true or false.
-- `natural`: could a careful native writer have written it?
+- `natural`: are the word partners and register what a careful native writer could use?
 - `main_issue`: the single most important problem, or "".
 - `explanation`: one or two sentences on why it works or how to fix it, without rewriting it for me.
 - `model_sentence`: a different good sentence for the same situation.
@@ -315,6 +315,7 @@ def _check_word(task: Task, reply: WordReply) -> tuple[str, list[str]]:
     term = task.row["term"]
     if misspelt(task.row, reply.spelling_suggestion):
         return "", []  # only the suggestion is stored, so nothing else matters yet
+    reply.spelling_suggestion = ""  # the same spelling, or one the user has already turned down
     if not reply.definition:
         return "the definition is empty", []
     if not reply.key_ideas:
@@ -322,7 +323,7 @@ def _check_word(task: Task, reply: WordReply) -> tuple[str, list[str]]:
     entry = reply.model_dump()
     notes = refine(term, entry)
     reply.forms, reply.examples, reply.situations = entry["forms"], entry["examples"], entry["situations"]
-    if find_use(reply.definition, term, reply.forms):
+    if not task.row["definition"] and find_use(reply.definition, term, reply.forms):
         notes.append("The definition contains the word. It will be blanked in questions.")
     return "", notes
 

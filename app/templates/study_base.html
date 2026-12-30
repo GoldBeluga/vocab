@@ -3,5 +3,5 @@
   <a class="round" href="/" aria-label="Stop studying">{{ icon('close') }}</a>
   {% if due %}<progress max="{{ [due.done + due.total, 1]|max }}" value="{{ due.done }}" aria-label="Progress today"></progress>
   <span class="count">{{ due.total }} left</span>
-  <form method="post" action="/study/undo"><input type="hidden" name="last" value="{{ due.last }}"><button class="round" aria-label="Undo last answer" title="Undo last answer">{{ icon('undo') }}</button></form>{% endif %}
+  <form method="post" action="/study/undo"><input type="hidden" name="last" value="{{ due.last }}"><button class="round" aria-label="Undo last recall" title="Undo last recall">{{ icon('undo') }}</button></form>{% endif %}
 </header>{% endblock %}

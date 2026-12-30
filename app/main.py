@@ -86,7 +86,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     with store.tx() as db:
         secret = get_setting(db, "secret").encode()
         if not ai.enabled:
-            db.execute("UPDATE words SET ai_state = '' WHERE ai_state = 'pending'")
+            db.execute("UPDATE words SET ai_state = '', ai_message = '' WHERE ai_state IN ('pending', 'failed')")
     # The password is part of the token, so changing it signs every browser out.
     session = hmac.new(secret, b"session:" + config.password.encode(), hashlib.sha256).hexdigest()
 
@@ -212,6 +212,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             return page(request, "home.html", due=study.counts(db, today), writing=study.writing_due(db, today),
                         waiting=0 if ai.enabled else sum(map(len, tasks.values())),
                         unjudged=tasks["sentence"] if ai.enabled else [], spelling=spelling_questions(db),
+                        looking=db.execute("SELECT COUNT(*) FROM words WHERE ai_state = 'pending'").fetchone()[0],
                         progress=study.progress(db, today), suggested=study.suggestions(db),
                         undefined=db.execute("SELECT COUNT(*) FROM words WHERE status = 'queued' AND definition = '' AND ai_state NOT IN ('pending', 'spelling')").fetchone()[0],
                         total=db.execute("SELECT COUNT(*) FROM words").fetchone()[0])
@@ -409,7 +410,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     @app.post("/words/{word_id}/describe")
     def describe_again(word_id: int):
         if not ai.enabled:
-            return go(f"/words/{word_id}", "AI is not set up.")
+            return go("/ai")
         with store.tx() as db:
             word_or_404(db, word_id)
             db.execute("UPDATE words SET ai_state = 'pending', ai_message = '' WHERE id = ?", (word_id,))
@@ -432,7 +433,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         with store.tx() as db:
             n = db.execute("UPDATE words SET ai_state = 'pending', ai_message = '' WHERE (definition = '' OR ai_state = 'failed') AND ai_state NOT IN ('pending', 'spelling')").rowcount if ai.enabled else 0
         describer.wake()
-        return go("/words?show=todo", f"Looking up {n} words." if ai.enabled else "AI is not set up.")
+        return go("/words?show=todo", f"Looking up {n} words.") if ai.enabled else go("/ai")
 
     @app.post("/words/{word_id}/track")
     def change_track(word_id: int, track: Text, back: Text = ""):
@@ -441,7 +442,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         with store.tx() as db:
             word = word_or_404(db, word_id)
             study.set_track(db, config.today(), word, track)
-        return go("/" if back == "home" else f"/words/{word_id}", f"“{word['term']}” is now on the {track.capitalize()} track.")
+        return go("/" if back == "home" else f"/words/{word_id}", f"“{word['term']}” is now a {track.capitalize()} word.")
 
     @app.post("/words/{word_id}/status")
     def change_status(word_id: int, status: Text):
@@ -604,7 +605,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             elif overrule == "used" and sentence["judge"] == "missing":
                 db.execute("UPDATE sentences SET passed = NULL, judge = 'self', feedback = '{}' WHERE id = ?", (sentence_id,))
             elif sentence["passed"] is None:
-                study.judge_sentence(db, config.today(), sentence_id, {"meaning", "shows", "grammar", "natural"} <= set(checks), "self")
+                study.judge_sentence(db, config.today(), sentence_id, {"meaning", "shows", "fits", "grammar", "natural"} <= set(checks), "self")
         return go(f"/sentence/result/{sentence_id}")
 
     @app.post("/sentence/result/{sentence_id}/rewrite")
@@ -843,6 +844,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     def export_json():
         with store.tx() as db:
             data = {t: [dict(r) for r in db.execute(f"SELECT * FROM {t} ORDER BY id")] for t in ("words", "cards", "reviews", "sentences", "writings", "uses")}
+            data["settings"] = {k: get_setting(db, k) for k in DEFAULTS}  # never the session secret
         return JSONResponse(data, headers={"Content-Disposition": "attachment; filename=vocab.json"})
 
     return app

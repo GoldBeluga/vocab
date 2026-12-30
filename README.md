@@ -1,72 +1,101 @@
 # Vocab
 
-A private, self-hosted app for turning new words into words you understand on sight, and some of them into words you use without thinking. It is also a permanent catalogue of every word you save.
+A private web app for one person. It turns new words into words you understand on sight, and some of them into words you use without thinking. It also keeps a permanent catalogue of every word you save.
+
+You run it on your own computer or server with Docker and open it in a browser, on a computer or a phone.
 
 ## Start it
 
-You need Docker.
+You need Docker with Compose 2.30 or newer.
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and set at least `TIMEZONE`. Then:
-
 ```bash
 docker compose up -d --build
 ```
 
-Open <http://localhost:8000>.
+Open <http://localhost:8000>. Every setting is optional, but do set `TIMEZONE` in `.env`: it decides when a new day starts, and the default is UTC.
 
-| Optional | What it adds | Setting in `.env` |
-|---|---|---|
-| Claude API key | Asks AI automatically instead of by copy and paste. Billed separately from any Claude plan | `ANTHROPIC_API_KEY` |
-| Telegram bot | One reminder a day, only when something is due | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
-| Password | Needed before you open the app to other devices | `APP_PASSWORD`, then `BIND_ADDRESS=0.0.0.0` |
+## Use it
 
-After changing `.env`, run `docker compose up -d` again.
+1. **Add words**, one at a time or as a list, and choose a purpose for them.
+2. **Give them definitions.** A word cannot be studied without one. Write it yourself or use AI (see below).
+3. **Study** what Today shows. Short daily sessions work best.
 
-### Using AI with the plan you already have
+## AI
 
-No API key is needed. Open **Ask AI**, copy the prompt (or download `PROMPT.md`), paste it into Claude or ChatGPT, and paste the answer back. One prompt covers up to 15 words, 10 sentences and 2 pieces of free writing.
+AI writes definitions and examples, and gives feedback on your sentences and free writing. It is optional: you can write definitions and judge your work yourself.
 
-The answer is treated as untrusted. Every item is checked on its own, answers to something you have edited since are refused, a cut-off answer still yields its complete items, and nothing is saved until you have seen it and agreed. Your own text is never overwritten. You can always write definitions and judge sentences yourself instead.
+**With the Claude or ChatGPT plan you already have.** This is the default and needs no API key.
 
-**With an API key**, the words, sentences and writing you submit are sent to the Claude API, which charges for each request. The default model also needs an API organisation with 30-day data retention. To use another model, set `AI_MODEL`.
+1. Open **Ask AI** and copy the prompt, or download it as `PROMPT.md`. One prompt covers up to 15 words, 10 sentences and 2 pieces of free writing.
+2. Paste it into a new chat.
+3. Paste the answer back, look through the preview and save what you agree with.
+
+The answer is treated as untrusted. Every item is checked on its own, answers to something you have edited since are refused, and a cut-off answer still yields its complete items. AI never overwrites your own text. Prompts for free writing come from a built-in list, and rewritten sentences are saved but not checked.
+
+**With a Claude API key.** The app asks by itself, so **Ask AI** leaves the menu and feedback comes straight away. The words, sentences and writing you submit are sent to the Claude API, which charges for each request, separately from any Claude plan. The default model needs an API organisation with 30-day data retention. To use another, set `AI_MODEL`.
+
+## Settings in `.env`
+
+| Setting | What it does |
+|---|---|
+| `TIMEZONE` | Decides when a new day starts, for example `Europe/London` |
+| `APP_PASSWORD` | Asks for a password. Required before opening the app to other devices |
+| `BIND_ADDRESS` | `127.0.0.1` (default) is this computer only, `0.0.0.0` is your network too |
+| `PORT` | The port to open in the browser, 8000 by default |
+| `ALLOWED_HOSTS` | Only without a password: extra names the app may be opened under |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | One reminder a day, only when something is due |
+| `ANTHROPIC_API_KEY`, `AI_MODEL` | The paid API route described above |
+
+Write values exactly as they are, without quotes and without comments on the same line. A password must not start with a quotation mark or contain `${`. If it contains a `$`, Docker may warn about an unset variable, which you can ignore. Then apply them:
+
+```bash
+docker compose up -d
+```
+
+Daily numbers, gaps and the reminder time are on the Settings page of the app instead.
 
 **Telegram:** create a bot with `@BotFather`, send it any message, then find your chat ID in `https://api.telegram.org/bot<token>/getUpdates`.
 
-**Values in `.env`** are used exactly as written: no quotes, no comments on the same line. This needs Docker Compose 2.30 or newer.
+### Use it on your phone
 
-**Other devices:** traffic is not encrypted by the app itself. On anything but a trusted home network, put it behind HTTPS or a private network such as Tailscale.
+Set `APP_PASSWORD` and `BIND_ADDRESS=0.0.0.0`, then open `http://<your computer's IP address>:8000` on the same network. The computer has to be on.
+
+The app does not encrypt its traffic. Outside a trusted home network, use a private network such as Tailscale or put the app behind HTTPS. Do not expose the port to the internet directly.
 
 ## How it works
 
-Every word has a purpose, which you can change at any time:
+Every word has a purpose. To change it, use **Move to Use**, **Move to Recognise** or **Pause reviews** (which keeps your progress) on the word's page.
 
 | | Recognise | Use | Just save |
 |---|---|---|---|
 | Goal | Understand it when reading | Write and say it yourself | Keep it on record |
-| Practice | Recall the meaning | Meaning, word, sentences, free writing | None |
-| Gaps in days | 1, 3, 7, 12, 18, 30, 60, 60, 60, 120, 180, then yearly | 1, 2, 4, 7, 12, 18, 30, then monthly; every 60 once internalised | |
+| Practice | Recall the meaning | Recall the meaning and the word, write sentences, free writing | None |
+| Gaps in days | 1, 3, 7, 12, 18, 30, 60, 60, 60, 120, 180, 365, then every 365 | 1, 2, 4, 7, 12, 18, 30, then every 30, or every 60 once internalised | |
 | New per day | 10 | 1 | |
 
-- **First day:** you recall a word correctly twice.
+- **First day:** you recall the meaning correctly twice in a row.
 - **A miss** is asked again that session and the next day, then carries on two steps lower.
-- **Use words are strict.** Spelling must be exact, every key idea must be in your answer, and only your first attempt at a sentence each day counts. It must also show that you know the word and fit the situation: “He was obdurate” does not pass.
-- **Sentences** start once you have recalled the meaning on two later days. There are at most 4 a day.
-- **Free writing** is offered weekly. The prompt does not name your words; the app checks which ones you reached for.
+- **Daily limit:** at most 200 reviews. After a break the rest wait, and new words pause until you catch up.
+
+Use words are strict:
+
+- **Recalling the meaning** counts only if your answer had every key idea.
+- **Recalling the word** starts once you have recalled the meaning on a later day. Spelling must be exact.
+- **Sentences** start two days after you have recalled the meaning on two later days, with at most 4 a day. On a quiet day you can also write extra ones, which count too. The word must be used correctly and naturally, show that you know it, and fit the situation: “He was obdurate” does not pass. Only your first attempt for a word each day counts.
+- **Free writing** is offered weekly. The prompt does not name your words. The app shows which ones you reached for, and you confirm the ones you used correctly.
 
 A Use word is **internalised** when all of this is true:
 
 1. You recalled its meaning three times in a row after gaps of 30 days or more.
 2. You recalled the word itself in the same way.
 3. You wrote three good sentences, in different situations and on different days.
-4. You used it unprompted on two different days.
+4. You used it unprompted on two different days, in free writing or in real life. Log real life on the word's page.
 
-That takes about four and a half months at the earliest. A later miss takes the label away.
-
-Gaps, daily numbers and the reminder time are on the Settings page.
+That takes about four and a half months if you keep to the schedule. A later miss takes the label away until you have earned it again.
 
 ### Why it works this way
 
@@ -74,15 +103,17 @@ Recalling beats rereading, spacing beats cramming, and feedback makes both work 
 
 ## Your data
 
-Everything is in one SQLite file in the `vocab-data` Docker volume, with a copy for each of the last 14 days beside it. Those copies are on the same disk, so save one elsewhere now and then:
+Everything is in one SQLite file in the `vocab-data` Docker volume, with 14 daily backups beside it. Those are on the same disk, so save a copy elsewhere now and then:
 
 ```bash
 docker compose cp vocab:/data/backups ./vocab-backups
 ```
 
-You can also export from the Settings page. `docker compose down -v` deletes the volume and all your words.
+You can also export from the Settings page. `docker compose down -v` deletes the volume, with all your words and their backups.
 
 ## Develop
+
+With Python 3.13:
 
 ```bash
 pip install -r requirements-dev.txt
@@ -92,4 +123,11 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-`app/study.py` holds the learning rules, `app/text.py` matches words in text, `app/exchange.py` writes prompts and checks pasted answers, `app/ai.py` makes the optional Claude API calls, `app/main.py` serves the pages.
+| File in `app/` | What it holds |
+|---|---|
+| `study.py` | The learning rules |
+| `text.py` | Matching words in text |
+| `exchange.py` | Writing prompts and checking pasted answers |
+| `ai.py` | The optional Claude API calls |
+| `main.py` | The pages |
+| `db.py`, `config.py`, `background.py` | Storage and default numbers, `.env` settings, backups and reminders |

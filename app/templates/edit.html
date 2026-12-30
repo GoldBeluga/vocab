@@ -3,7 +3,7 @@
 <form method="post" class="stack"><input type="hidden" name="base" value="{{ base }}">
 <label>Word or phrase <input name="term" value="{{ word.term }}" required maxlength="100"></label>
 <label>Definition <textarea maxlength="8000" name="definition" rows="3">{{ word.definition }}</textarea></label>
-<label>Key ideas <small>One per line. On the Use track you must recall all of them.</small><textarea maxlength="8000" name="key_ideas" rows="3">{{ word.key_ideas|join('\n') }}</textarea></label>
+<label>Key ideas <small>One per line. For a Use word you must recall all of them.</small><textarea maxlength="8000" name="key_ideas" rows="3">{{ word.key_ideas|join('\n') }}</textarea></label>
 <label>Example sentences <small>One per line. The word is marked with [[ ]] so it can be hidden.</small><textarea maxlength="8000" name="examples" rows="5">{{ word.examples|join('\n') }}</textarea></label>
 <label>Where you found it <textarea maxlength="8000" name="source" rows="2">{{ word.source }}</textarea></label>
 <label>Note <textarea maxlength="8000" name="note" rows="2">{{ word.note }}</textarea></label>

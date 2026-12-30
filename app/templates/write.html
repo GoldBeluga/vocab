@@ -3,7 +3,7 @@
 {% if current and current.state == 'checking' %}<p class="notice" data-refresh="4">Checking your writing… this page updates itself.</p>
 {% elif current %}<h1 class="prompt">{{ current.prompt }}</h1>
 <form method="post" action="/write/{{ current.id }}" class="stack" data-once="Checking…"><label>Your text <small>100–150 words is plenty. Do not look at your word list.</small><textarea name="text" rows="12" required maxlength="8000" data-draft="writing-{{ current.id }}">{{ current.text }}</textarea></label><button class="primary wide">Finish</button></form>
-{% else %}<p>Once a week, write a little without being told which words to use. Any Use words that turn up count as real use.</p>
+{% else %}<p>Once a week, write a little without being told which words to use. Any Use words you used correctly count as real use.</p>
 {% if not ready %}<p class="muted">None of your Use words are far enough along yet, but you can still write.</p>{% endif %}
 <form method="post" action="/write/new" data-once="Thinking of a prompt…"><button class="primary wide">Give me a prompt</button></form>{% endif %}
 {% if past %}<h2>Earlier</h2><ul class="log">{% for w in past %}<li><a href="/write/{{ w.id }}">{{ w.day }}</a> <span class="muted">{{ w.prompt }}</span></li>{% endfor %}</ul>{% endif %}</div>{% endblock %}

@@ -62,7 +62,7 @@ def test_whole_use_journey_without_ai(client, config):
     assert "Tick only what you are sure of" in result.text
     url = result.url.path
     assert "Not yet" in client.post(url + "/judge", data={"checks": ["meaning"]}).text
-    client.post(url + "/judge", data={"checks": ["meaning", "shows", "grammar", "natural"]})  # the first verdict stands
+    client.post(url + "/judge", data={"checks": ["meaning", "shows", "fits", "grammar", "natural"]})  # the first verdict stands
     assert rows(client, "SELECT passed FROM sentences") == [{"passed": 0}]
 
 
@@ -325,3 +325,16 @@ def test_removing_the_key_releases_waiting_words(ai_client, config):
     add(ai_client, definition="")
     TestClient(create_app(config, background=False))
     assert rows(ai_client, "SELECT ai_state FROM words") == [{"ai_state": ""}]
+
+
+def test_situation_counts_when_judging_yourself(client):
+    add(client, goal="use", definition="stubborn")
+    learn(client)
+    client.post("/sentence/1", data={"situation": "S", "text": "My obdurate aunt refused every offer."})
+    client.post("/sentence/result/1/judge", data={"checks": ["meaning", "shows", "grammar", "natural"]})
+    assert rows(client, "SELECT passed FROM sentences") == [{"passed": 0}]
+
+
+def test_json_export_has_settings_but_no_secret(client):
+    data = client.get("/export.json").json()
+    assert data["settings"]["new_use"] == 1 and "secret" not in str(data)
