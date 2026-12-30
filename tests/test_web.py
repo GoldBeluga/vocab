@@ -356,3 +356,32 @@ def test_essay_questions(client):
     client.post("/write/1", data={"text": "On the one hand."})
     client.post("/write/new", data={"swap": "1"})
     assert rows(client, "SELECT text FROM writings WHERE id = 1") == [{"text": "On the one hand."}]
+
+
+def test_studying_can_always_start(client):
+    add(client, "limbo", definition="")
+    add(client, "zeal", definition="")
+    home = client.get("/").text
+    assert "2 new words to start" in home and "Start studying" in home
+    page = client.get("/study").text
+    assert "limbo" in page and "Copy prompt for 2 words" in page
+    skipped = client.get("/study?skip=1").text
+    assert '/study/define/2"' in skipped
+    assert "Done for today" in client.get("/study?skip=2").text
+    page = client.post("/study/define/1", data={"definition": "a state between two others"}).text
+    assert "Learn it" in page and "a state between" in page  # straight on to learning
+    client.post("/study/define/1", data={"definition": "overwritten?"})
+    assert rows(client, "SELECT definition FROM words WHERE id = 1") == [{"definition": "a state between two others"}]
+
+
+def test_waiting_for_ai_does_not_hold_back_other_words(client):
+    add(client, "limbo", definition="")
+    add(client, "obdurate", definition="stubborn")
+    assert "Learn it" in client.get("/study").text and "obdurate" in client.get("/study").text
+
+
+def test_daily_limit_is_explained(client):
+    for word in ("one", "two"):
+        add(client, word, goal="use", definition="a number")
+    learn(client)
+    assert "1 new word waits for the coming days" in client.get("/").text

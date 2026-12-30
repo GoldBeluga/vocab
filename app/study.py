@@ -25,6 +25,8 @@ NEED_USES = 2             # unprompted uses on different days
 TYPE_EVERY = 5            # recognise track: type the meaning every nth time
 
 READY = "status = 'queued' AND definition <> '' AND ai_state <> 'spelling'"
+# Chosen for study, but without a meaning yet. A word being looked up or respelt is left alone.
+UNDEFINED = "status = 'queued' AND definition = '' AND ai_state NOT IN ('spelling', 'pending')"
 # A second try on the same day comes after seeing the answer, so only the first one counts.
 FIRST_TRIES = "SELECT MIN(id) FROM sentences GROUP BY word_id, day"
 
@@ -140,22 +142,27 @@ def counts(db, today: date) -> dict:
     review = db.execute(f"SELECT COUNT(DISTINCT c.word_id) {ACTIVE} AND c.phase = 'review'", args).fetchone()[0]
     room = max(0, get_setting(db, "max_reviews") - reviews_done(db, today))
     allowance = new_allowance(db, today)
-    new = 0
+    new = later = define = 0
     for track, left in allowance.items():
-        ready = db.execute("SELECT COUNT(*) FROM words WHERE " + READY + " AND track = ?", (track,)).fetchone()[0]
+        ready, undefined = (db.execute(f"SELECT COUNT(*) FROM words WHERE {which} AND track = ?", (track,)).fetchone()[0] for which in (READY, UNDEFINED))
         new += min(ready, left)
+        later += max(0, ready - left)
+        define += min(undefined, max(0, left - ready))
     again = phases.get("learn", 0) + phases.get("relearn", 0)
     waiting = db.execute(f"SELECT COUNT(*) {SENTENCES}", args).fetchone()[0]
     sentences = min(waiting, sentence_room(db, today))
     full = review >= room  # today's limit leaves no space for new words
     return {"review": min(review, room), "held_back": max(0, review - room), "again": again,
-            "new": 0 if full else new, "sentences": sentences, "done": answered_today(db, today),
+            "new": 0 if full else new, "later": later, "define": 0 if full else define, "sentences": sentences, "done": answered_today(db, today),
             "last": db.execute("SELECT COALESCE(MAX(id), 0) FROM reviews WHERE day = ?", (iso(today),)).fetchone()[0],
             "total": min(review, room) + again + (0 if full else new) + sentences}
 
 
-def next_item(db, today: date):
-    """What to show now: ('card', card, word), ('new', word), ('sentence', word) or None."""
+def next_item(db, today: date, skip: int = 0):
+    """What to show now: ('card', card, word), ('new', word), ('sentence', word), ('define', word) or None.
+
+    skip: leave out words without a meaning up to this id, because the learner passed over them.
+    """
     args = {"today": iso(today)}
     tick = get_setting(db, "tick") or 0
     pending = db.execute(f"SELECT c.* {ACTIVE} AND c.phase <> 'review' ORDER BY c.last_tick, c.id", args).fetchall()
@@ -173,7 +180,14 @@ def next_item(db, today: date):
     if pending:
         return _card_item(db, pending[0])
     row = sentence_room(db, today) and db.execute(f"SELECT * {SENTENCES} ORDER BY sentence_due, id", args).fetchone()
-    return ("sentence", word_dict(row)) if row else None
+    if row:
+        return "sentence", word_dict(row)
+    if reviews_done(db, today) < get_setting(db, "max_reviews"):
+        for track, left in new_allowance(db, today).items():
+            row = left and db.execute(f"SELECT * FROM words WHERE {UNDEFINED} AND track = ? AND id > ? ORDER BY id", (track, skip)).fetchone()
+            if row:
+                return "define", word_dict(row)
+    return None
 
 
 def _card_item(db, row):

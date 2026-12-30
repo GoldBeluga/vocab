@@ -86,6 +86,8 @@ document.querySelectorAll("[data-copy]").forEach((button) => button.addEventList
   setTimeout(() => { button.textContent = label; }, 2500);
 }));
 
+document.querySelectorAll("[data-submit]").forEach((field) => field.addEventListener("change", () => field.form.requestSubmit()));
+
 const wait = $("[data-refresh]");
 if (wait) setInterval(() => {
   // Never reload over something being typed.

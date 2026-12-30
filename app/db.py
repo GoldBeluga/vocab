@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
+from .labels import word_type
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS words (
     id INTEGER PRIMARY KEY,
@@ -22,6 +24,7 @@ CREATE TABLE IF NOT EXISTS words (
     forms TEXT NOT NULL DEFAULT '[]',
     collocations TEXT NOT NULL DEFAULT '[]',
     situations TEXT NOT NULL DEFAULT '[]',
+    themes TEXT NOT NULL DEFAULT '[]',
     hook TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
@@ -116,7 +119,7 @@ DEFAULTS = {
     "reminder_time": "19:00",
 }
 
-JSON_FIELDS = ("key_ideas", "examples", "synonyms", "forms", "collocations", "situations")
+JSON_FIELDS = ("key_ideas", "examples", "synonyms", "forms", "collocations", "situations", "themes")
 
 
 class Store:
@@ -127,11 +130,27 @@ class Store:
         try:
             conn.execute("PRAGMA journal_mode = WAL")
             conn.executescript(SCHEMA)
+            self._upgrade(conn)
             conn.execute("INSERT OR IGNORE INTO settings VALUES ('secret', ?)", (json.dumps(secrets.token_hex(32)),))
             # A check interrupted by a restart must not stay open for ever. (Pending words are simply picked up again.)
             conn.execute("UPDATE writings SET state = 'open' WHERE state = 'checking'")
         finally:
             conn.close()
+
+    @staticmethod
+    def _upgrade(conn):
+        """Bring a database from an earlier version up to date. All or nothing, and harmless to repeat."""
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            if "themes" not in {r["name"] for r in conn.execute("PRAGMA table_info(words)")}:
+                conn.execute("ALTER TABLE words ADD COLUMN themes TEXT NOT NULL DEFAULT '[]'")
+                for row in conn.execute("SELECT id, part_of_speech FROM words WHERE part_of_speech <> ''").fetchall():
+                    if known := word_type(row["part_of_speech"]):  # it used to be free text
+                        conn.execute("UPDATE words SET part_of_speech = ? WHERE id = ?", (known, row["id"]))
+            conn.execute("COMMIT")
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=15, isolation_level=None)

@@ -10,6 +10,8 @@ import logging
 import anthropic
 from pydantic import BaseModel, Field, ValidationError
 
+from .labels import THEMES, TYPES
+
 log = logging.getLogger("vocab.ai")
 
 
@@ -25,7 +27,8 @@ class Entry(BaseModel):
     spelling_suggestion: str = Field(description="Corrected spelling if the term is clearly misspelt, else empty. British and American spellings are both right")
     definition: str = Field(description="One plain-English sentence for this sense only. It is used as a quiz question, so it must not contain the term, its forms or words of the same family")
     key_ideas: list[str] = Field(description="1-3 short, separate ideas a correct explanation must contain")
-    part_of_speech: str
+    part_of_speech: str = Field(description="One of: " + ", ".join(TYPES))
+    themes: list[str] = Field(description="1-3 themes for this sense, 'general' if none stands out. Only from: " + ", ".join(THEMES))
     pronunciation: str = Field(description="IPA, or empty for a phrase")
     examples: list[str] = Field(description="3 varied, natural sentences that reveal the meaning, each using the word or phrase exactly once and unsplit. Fill placeholders such as 'someone' or 'sth' in naturally")
     synonyms: list[str] = Field(description="Up to 5 near-synonyms that would also fit the definition")

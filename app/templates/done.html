@@ -3,6 +3,7 @@
 <p class="ask">{% if answered %}{{ answered }} {{ 'answer' if answered == 1 else 'answers' }}.{% else %}Nothing is due.{% endif %} Each word comes back when it is due.</p></div>
 <div class="sheet stack">
 {% if due.held_back %}<p>{{ due.held_back }} more are waiting past your daily limit, for tomorrow.</p>{% endif %}
+{% if spelling %}<p>Check the spelling before you can learn: {% for w in spelling %}<a href="/words/{{ w.id }}">{{ w.term }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
 {% if writing %}<a class="button primary wide" href="/write">This week’s free writing</a>{% endif %}
 {% if extra %}<a class="button wide" href="/study/extra">Write an extra sentence</a>{% endif %}
 <a class="button wide {{ 'primary' if not writing }}" href="/add">Add words</a><a class="button wide" href="/">Back to today</a></div>{% endblock %}

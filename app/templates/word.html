@@ -3,7 +3,7 @@
 <section class="word-head {{ 'c-plain' if word.status == 'saved' else 'c-use' if word.track == 'use' else 'c-recognise' }}">
 <p class="chips"><span class="chip">{{ 'Use' if word.track == 'use' else 'Recognise' }}</span><span class="chip">{{ stage }}</span>
 {% if word.tags %}{% for t in word.tags.split(', ') %}<a class="chip" href="/words?tag={{ t|urlencode }}">#{{ t }}</a>{% endfor %}{% endif %}
-</p><form method="post" action="/words/{{ word.id }}/star"><button class="round{{ ' lit' if word.starred }}" aria-pressed="{{ 'true' if word.starred else 'false' }}" aria-label="Useful in my writing" title="Useful in my writing">{{ icon('star') }}</button></form>
+{% for t in word.themes %}<a class="chip" href="/words?theme={{ t|urlencode }}">{{ t }}</a>{% endfor %}</p><form method="post" action="/words/{{ word.id }}/star"><button class="round{{ ' lit' if word.starred }}" aria-pressed="{{ 'true' if word.starred else 'false' }}" aria-label="Useful in my writing" title="Useful in my writing">{{ icon('star') }}</button></form>
 {{ m.heading(word) }}</section>
 {% if word.ai_state == 'spelling' %}<div class="notice"><p>Did you mean “{{ word.ai_message }}”? This word waits until you decide.</p>
 <form method="post" action="/words/{{ word.id }}/spelling" class="actions"><button class="primary" name="accept" value="1">Use “{{ word.ai_message }}”</button><button name="accept" value="">Keep “{{ word.term }}”</button></form></div>
@@ -11,7 +11,7 @@
 {% elif word.ai_message %}<p class="notice">{{ word.ai_message }}</p>{% endif %}
 <div class="columns">
 <div class="entry">
-{% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet, so this word cannot be studied.{% if not ai_on %} <a href="/ai">Ask AI for one</a> or add your own.{% endif %}</p>{% endif %}
+{% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet. Study will ask you for one.{% if not ai_on %} <a href="/ai">Ask AI for one</a> or add your own.{% endif %}</p>{% endif %}
 <div class="actions">
 <a class="button" href="/words/{{ word.id }}/edit">Edit</a>
 {% if ai_on and word.ai_state != 'pending' %}<form method="post" action="/words/{{ word.id }}/describe"><button>Fill gaps with AI</button></form>{% endif %}

@@ -10,8 +10,9 @@
 <label>Memory hook <input maxlength="8000" name="hook" value="{{ word.hook }}"></label>
 <label>Tags <input maxlength="8000" name="tags" value="{{ word.tags }}"></label>
 <label class="check"><input type="checkbox" name="starred" value="1" {{ 'checked' if word.starred }}> Could be useful in my writing</label>
+<label>Word type <select name="part_of_speech"><option value="">Not set</option>{% if word.part_of_speech and word.part_of_speech not in types %}<option selected>{{ word.part_of_speech }}</option>{% endif %}{% for t in types %}<option {{ 'selected' if t == word.part_of_speech }}>{{ t }}</option>{% endfor %}</select></label>
+<fieldset class="themes"><legend>Themes <small>Up to 3</small></legend>{% for t in themes %}<label class="check"><input type="checkbox" name="themes" value="{{ t }}" {{ 'checked' if t in word.themes }}> {{ t }}</label>{% endfor %}</fieldset>
 <details><summary>More fields</summary><div class="stack">
-<label>Part of speech <input maxlength="8000" name="part_of_speech" value="{{ word.part_of_speech }}"></label>
 <label>Pronunciation <input maxlength="8000" name="pronunciation" value="{{ word.pronunciation }}"></label>
 <label>Similar words <small>One per line. Typing one of these is not counted as a miss.</small><textarea maxlength="8000" name="synonyms" rows="3">{{ word.synonyms|join('\n') }}</textarea></label>
 <label>Other forms <small>One per line, irregular ones especially: took, taken</small><textarea maxlength="8000" name="forms" rows="3">{{ word.forms|join('\n') }}</textarea></label>

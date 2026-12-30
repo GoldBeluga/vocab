@@ -18,7 +18,7 @@ def first(client, kind="word"):
 
 def entry(task, **changes):
     return {"id": task.id, "term": task.row["term"], "spelling_suggestion": "", "definition": "a state between two others", "key_ideas": ["between", "uncertain"],
-            "part_of_speech": "noun", "pronunciation": "/x/", "examples": ["We were in limbo.", "Limbo lasted a week."], "synonyms": ["uncertainty"],
+            "part_of_speech": "noun", "themes": ["general"], "pronunciation": "/x/", "examples": ["We were in limbo.", "Limbo lasted a week."], "synonyms": ["uncertainty"],
             "forms": ["limbo"], "collocations": [], "hook": "", "situations": ["Waiting for news"]} | changes
 
 
@@ -296,3 +296,11 @@ def test_recall_prompt(client):
     text = exchange.recall_prompt(word)
     assert text.count("```") == 4 and text.count(exchange.ANSWER) == 1
     assert "core of the meaning" in exchange.recall_prompt(word | {"track": "recognise"})
+
+
+def test_asking_ai_while_studying_returns_to_studying(limbo):
+    task = first(limbo)
+    assert 'name="back" value="study"' in paste(limbo, text="no json", back="study").text  # not lost after a bad paste
+    assert 'name="back" value="study"' in paste(limbo, entry(task), back="study").text
+    page = paste(limbo, entry(task), path="/ai/apply", accept=[task.id], back="study")
+    assert page.url.path == "/study" and "Learn it" in page.text

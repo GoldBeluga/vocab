@@ -35,7 +35,7 @@ class FakeAI:
     def describe(self, term, source, definition):
         self.calls += 1
         self._check()
-        return Entry(spelling_suggestion=self.spelling, definition=f"AI meaning of {term}", key_ideas=["idea"], part_of_speech="noun", pronunciation="/x/",
+        return Entry(spelling_suggestion=self.spelling, definition=f"AI meaning of {term}", key_ideas=["idea"], part_of_speech="noun", themes=["general"], pronunciation="/x/",
                      examples=[f"One {term} here.", f"Two [[{term}]] there."], synonyms=["similar"], forms=[term], collocations=[], hook="", situations=["S1", "S2"])
 
     def check_sentence(self, word, situation, sentence):

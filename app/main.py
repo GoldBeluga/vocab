@@ -22,7 +22,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 from starlette.exceptions import HTTPException as AnyHTTPException
 
-from . import exchange, study
+from . import exchange, labels, study
 from .ai import AI, AIError
 from .background import Loop, run_due_jobs, send_telegram
 from .config import Config
@@ -252,13 +252,15 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         if exchange.misspelt(word, suggestion):
             db.execute("UPDATE words SET ai_state = 'spelling', ai_message = ? WHERE id = ?", (suggestion, word["id"]))
             return
-        fields = ("definition", "key_ideas", "part_of_speech", "pronunciation", "examples", "synonyms", "forms", "collocations", "hook", "situations")
+        fields = ("definition", "key_ideas", "part_of_speech", "pronunciation", "examples", "synonyms", "forms", "collocations", "hook", "situations", "themes")
         found = {k: entry[k] for k in fields}
         exchange.refine(word["term"], found)
         # The model's own brackets are not trusted: the gap must match what will be accepted as the answer.
         found["examples"] = [mark(e, word["term"], found["forms"], trust=False) for e in found["examples"]]
-        changes = {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in found.items() if not word[k]}
-        changes |= {"ai_state": "done", "ai_message": ""}
+        fill_gaps(db, word, found, ai_state="done", ai_message="")
+
+    def fill_gaps(db, word: dict, found: dict, **also):
+        changes = {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in found.items() if not word[k]} | also
         db.execute(f"UPDATE words SET {', '.join(k + ' = ?' for k in changes)} WHERE id = ?", [*changes.values(), word["id"]])
 
     def describe_pending():
@@ -335,7 +337,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         return ", ".join(dict.fromkeys(t.strip().lower() for t in text.split(",") if t.strip()))
 
     @app.get("/words")
-    def catalogue(request: Request, q: str = "", show: str = "", tag: str = "", start: int = 0):
+    def catalogue(request: Request, q: str = "", show: str = "", tag: str = "", kind: str = "", theme: str = "", start: int = 0):
         where, args = ["1"], []
         if q.strip():
             like = "%" + re.sub(r"([%_\\])", r"\\\1", q.strip()) + "%"
@@ -344,6 +346,12 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         if tag:
             where.append("', ' || tags || ',' LIKE ? ESCAPE '\\'")
             args.append("%, " + re.sub(r"([%_\\])", r"\\\1", tag) + ",%")
+        if kind:
+            where.append("part_of_speech = ?")
+            args.append(kind)
+        if theme:
+            where.append("themes LIKE ? ESCAPE '\\'")
+            args.append('%"' + re.sub(r"([%_\\])", r"\\\1", theme) + '"%')
         filters = {"recognise": "track = 'recognise' AND status <> 'saved'", "use": "track = 'use' AND status <> 'saved'",
                    "saved": "status = 'saved'", "internalised": "internalised_day IS NOT NULL",
                    "todo": "(definition = '' OR ai_state IN ('spelling', 'failed'))", "starred": "starred = 1"}
@@ -357,7 +365,10 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             for word in words:
                 word["stage"] = study.stage(db, word)
             tags = sorted({t for r in db.execute("SELECT DISTINCT tags FROM words WHERE tags <> ''") for t in r["tags"].split(", ")})
-        return page(request, "words.html", words=words, total=total, q=q, show=show, tag=tag, tags=tags, start=start, size=size)
+            kinds = [r[0] for r in db.execute("SELECT DISTINCT part_of_speech FROM words WHERE part_of_speech <> '' ORDER BY 1")]
+            used = {t for r in db.execute("SELECT DISTINCT themes FROM words") for t in json.loads(r["themes"])}
+        return page(request, "words.html", words=words, total=total, keep={"q": q, "show": show, "tag": tag, "kind": kind, "theme": theme},
+                    tags=tags, kinds=kinds, themes=[t for t in labels.THEMES if t in used], start=start, size=size)
 
     @app.get("/words/{word_id}")
     def word_page(request: Request, word_id: int):
@@ -376,15 +387,15 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     def edit_form(request: Request, word_id: int):
         with store.tx() as db:
             word = word_or_404(db, word_id)
-            return page(request, "edit.html", word=word, base=json.dumps(edit_values(word)))
+            return page(request, "edit.html", word=word, base=json.dumps(edit_values(word)), types=labels.TYPES, themes=labels.THEMES)
 
     @app.post("/words/{word_id}/edit")
     def edit(word_id: int, term: Text, definition: Text = "", part_of_speech: Text = "", pronunciation: Text = "", key_ideas: Text = "",
              examples: Text = "", synonyms: Text = "", forms: Text = "", collocations: Text = "", situations: Text = "", hook: Text = "",
-             source: Text = "", note: Text = "", tags: Text = "", starred: Text = "", base: Annotated[str, Form(max_length=200_000)] = "{}"):
+             source: Text = "", note: Text = "", tags: Text = "", starred: Text = "", themes: Annotated[list[str], Form()] = [], base: Annotated[str, Form(max_length=200_000)] = "{}"):
         sent = {"term": term, "definition": definition, "part_of_speech": part_of_speech, "pronunciation": pronunciation, "key_ideas": key_ideas,
                 "examples": examples, "synonyms": synonyms, "forms": forms, "collocations": collocations, "situations": situations, "hook": hook,
-                "source": source, "note": note, "tags": tags, "starred": starred}
+                "source": source, "note": note, "tags": tags, "starred": starred, "themes": "\n".join(themes)}
         try:
             shown = dict(json.loads(base))
         except (ValueError, TypeError):
@@ -398,7 +409,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             "key_ideas": json.dumps(lines(key_ideas)), "examples": json.dumps([mark(e, term, form_list) for e in lines(examples)]),
             "synonyms": json.dumps(lines(synonyms)), "forms": json.dumps(form_list), "collocations": json.dumps(lines(collocations)),
             "situations": json.dumps(lines(situations)), "hook": hook.strip(), "source": mark(source, term, form_list), "note": note.strip(),
-            "tags": clean_tags(tags), "starred": int(bool(starred)),
+            "tags": clean_tags(tags), "starred": int(bool(starred)), "themes": json.dumps(labels.themes(themes)),
         }
         values = {k: v for k, v in values.items() if k in changed}
         with store.tx() as db:
@@ -484,13 +495,17 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     # ------------------------------------------------------------ study
 
     @app.get("/study")
-    def study_page(request: Request):
+    def study_page(request: Request, skip: int = 0):
         today = config.today()
         with store.tx() as db:
-            item, due = study.next_item(db, today), study.counts(db, today)
+            item, due = study.next_item(db, today, skip), study.counts(db, today)
             if not item:
-                return page(request, "done.html", due=due, writing=study.writing_due(db, today), extra=study.extra_words(db, today),
+                return page(request, "done.html", due=due, spelling=spelling_questions(db), writing=study.writing_due(db, today), extra=study.extra_words(db, today),
                             answered=db.execute("SELECT COUNT(*) FROM reviews WHERE day = ?", (today.isoformat(),)).fetchone()[0])
+            if item[0] == "define":
+                word = item[1]
+                waiting = sorted(exchange.collect(db)["word"], key=lambda t: t.key != word["id"])[:exchange.LIMITS["word"]]
+                return page(request, "define.html", word=word, prompt=exchange.prompt(waiting), batch=len(waiting))
             if item[0] == "new":
                 return page(request, "new.html", word=item[1], due=due)
             if item[0] == "sentence":
@@ -499,6 +514,13 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             hint = "That fits, but it is not the word you are learning here. Try again." if request.query_params.get("synonym") else ""
             return page(request, "card.html", card=card, word=word, ask=study.question(card, word), shown=fingerprint(card, word), due=due, hint=hint,
                         check=exchange.recall_prompt(word) if card["direction"] == "meaning" else "", slot=exchange.ANSWER)
+
+    @app.post("/study/define/{word_id}")
+    def define(word_id: int, definition: Text = ""):
+        with store.tx() as db:
+            word_or_404(db, word_id)
+            db.execute("UPDATE words SET definition = ? WHERE id = ? AND definition = ''", (definition.strip(), word_id))
+        return go("/study")
 
     @app.post("/study/new/{word_id}")
     def introduce(word_id: int, action: Text = "learn"):
@@ -746,12 +768,12 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             tasks = exchange.collect(db)
         return show_ai(request, tasks)
 
-    def show_ai(request: Request, tasks: dict, status: int = 200, reply: str = "", outcome=None):
+    def show_ai(request: Request, tasks: dict, status: int = 200, reply: str = "", outcome=None, back: str = ""):
         batch = exchange.next_batch(tasks)
         with store.tx() as db:
             spelling = spelling_questions(db)
         return page(request, "ai.html", status, spelling=spelling, unjudged=tasks["sentence"], waiting={k: len(v) for k, v in tasks.items()}, batch=len(batch), total=sum(map(len, tasks.values())),
-                    prompt=exchange.prompt(batch) if batch else "", reply=reply, outcome=outcome)
+                    prompt=exchange.prompt(batch) if batch else "", reply=reply, outcome=outcome, back=back)
 
     @app.get("/ai/PROMPT.md")
     def prompt_file():
@@ -762,17 +784,17 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         return Response(exchange.prompt(batch), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": "attachment; filename=PROMPT.md"})
 
     @app.post("/ai/check")
-    def check_reply(request: Request, reply: Pasted = "", sentence: Annotated[int, Form()] = 0):
-        """Show what would be saved. Writes nothing. sentence: asked from that sentence's own page."""
+    def check_reply(request: Request, reply: Pasted = "", sentence: Annotated[int, Form()] = 0, back: Text = ""):
+        """Show what would be saved. Writes nothing. sentence: asked from that sentence's own page. back: "study" returns there."""
         with store.tx() as db:
             tasks = exchange.collect(db)
-        outcome = exchange.read(reply, one_sentence(tasks, sentence) if sentence else tasks)
+        outcome = exchange.read(reply, one_sentence(tasks, sentence) if sentence else {"word": tasks["word"]} if back == "study" else tasks)
         if not outcome.good:
-            return show_ai(request, tasks, 400, reply, outcome)
-        return page(request, "ai_preview.html", outcome=outcome, reply=reply, sentence=sentence)
+            return show_ai(request, tasks, 400, reply, outcome, back)
+        return page(request, "ai_preview.html", outcome=outcome, reply=reply, sentence=sentence, back=back)
 
     @app.post("/ai/apply")
-    def apply_reply(reply: Pasted = "", accept: Annotated[list[str], Form()] = [], sentence: Annotated[int, Form()] = 0):
+    def apply_reply(reply: Pasted = "", accept: Annotated[list[str], Form()] = [], sentence: Annotated[int, Form()] = 0, back: Text = ""):
         """Checked again from the start: the preview page is no proof of anything. All or nothing."""
         today, saved = config.today(), 0
         with store.tx() as db:
@@ -782,6 +804,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                     continue
                 if task.kind == "word":
                     fill_entry(db, task.row, found)
+                elif task.kind == "label":
+                    fill_gaps(db, task.row, {k: found[k] for k in ("part_of_speech", "themes")})
                 elif task.kind == "sentence":
                     db.execute("UPDATE sentences SET feedback = ? WHERE id = ?", (json.dumps(found), task.key))
                     study.judge_sentence(db, today, task.key, result.reply.passed, "ai")
@@ -797,6 +821,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         missed = len(set(accept)) - saved
         if sentence and saved:
             return go(f"/sentence/result/{sentence}")
+        if back == "study" and saved:
+            return go("/study")
         if not accept:
             return go("/ai", "Nothing was saved: no item was ticked.")
         return go("/ai", f"{saved} saved." + (f" {missed} not saved: changed meanwhile, or saved already." if missed else "") + (f" {left} still waiting." if left else ""))
@@ -850,7 +876,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
 
         out = io.StringIO()
         writer = csv.writer(out)
-        columns = ["term", "definition", "part_of_speech", "pronunciation", "examples", "synonyms", "note", "source", "tags", "track", "created_day", "internalised_day"]
+        columns = ["term", "definition", "part_of_speech", "pronunciation", "examples", "synonyms", "note", "source", "tags", "themes", "track", "created_day", "internalised_day"]
         writer.writerow([*columns, "stage"])
         with store.tx() as db:
             for row in db.execute("SELECT * FROM words ORDER BY id").fetchall():

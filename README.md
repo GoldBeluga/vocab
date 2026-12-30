@@ -21,16 +21,18 @@ Open <http://localhost:8000>. Every setting is optional, but do set `TIMEZONE` i
 ## Use it
 
 1. **Add words**, one at a time or as a list, and choose a purpose for them.
-2. **Give them definitions.** A word cannot be studied without one. Write it yourself or use AI (see below).
+2. **Give them definitions.** Write them yourself or use AI (see below). You do not have to do this first: when you study, the app asks for a missing one as it comes up.
 3. **Study** what Today shows. Short daily sessions work best.
+
+**Words** is your catalogue. Search it, or filter it by purpose, tag, word type (noun, phrasal verb, idiom and so on) and theme (general, technical, politics and so on). AI sets the type and up to 3 themes, and you can change them when you edit a word.
 
 ## AI
 
-AI writes definitions and examples, and gives feedback on your sentences and free writing. It is optional: you can write definitions and judge your work yourself.
+AI writes definitions and examples, classifies words by type and theme, and gives feedback on your sentences and free writing. It is optional: you can write definitions and judge your work yourself.
 
 **With the Claude or ChatGPT plan you already have.** This is the default and needs no API key.
 
-1. Open **Ask AI** and copy the prompt, or download it as `PROMPT.md`. One prompt covers up to 15 words, 10 sentences and 2 pieces of free writing.
+1. Open **Ask AI** and copy the prompt, or download it as `PROMPT.md`. One prompt covers up to 15 words, 10 sentences and 2 pieces of free writing, and classifies up to 60 words you already had.
 2. Paste it into a new chat.
 3. Paste the answer back, look through the preview and save what you agree with.
 
@@ -129,6 +131,7 @@ python -m pytest
 |---|---|
 | `study.py` | The learning rules |
 | `text.py` | Matching words in text |
+| `labels.py` | The lists of word types and themes |
 | `exchange.py` | Writing prompts and checking pasted answers |
 | `ai.py` | The optional Claude API calls |
 | `main.py` | The pages |

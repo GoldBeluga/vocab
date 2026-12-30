@@ -1,0 +1,10 @@
+{% extends 'study_base.html' %}{% import '_macros.html' as m %}{% block title %}New word – Vocab{% endblock %}{% block mode %}study {{ word.track }}{% endblock %}{% block colour %}{{ '#c9400f' if word.track == 'use' else '#2f49e5' }}{% endblock %}
+{% block main %}<div class="stage"><p class="kicker">New word, no meaning yet</p>{{ m.heading(word) }}{% if word.source %}<p class="cue">{{ word.source|highlight }}</p>{% endif %}</div>
+<div class="sheet stack">
+<h2>Ask AI</h2><button type="button" class="primary wide" data-copy="prompt">Copy prompt{{ ' for %d words' % batch if batch > 1 }}</button>
+<textarea class="code" id="prompt" rows="6" readonly hidden aria-label="Prompt">{{ prompt }}</textarea>
+<form method="post" action="/ai/check" class="stack" data-once="Checking…"><input type="hidden" name="back" value="study">
+<label>Paste the answer here <small>From Claude or ChatGPT</small><textarea class="code" name="reply" rows="4" required maxlength="200000"></textarea></label><button class="wide">Check the answer</button></form>
+<h2>Or write the meaning yourself</h2>
+<form method="post" action="/study/define/{{ word.id }}" class="stack"><textarea name="definition" rows="2" required maxlength="8000" aria-label="Meaning"></textarea><button class="wide">Save and learn it</button></form>
+<a class="button wide" href="/study?skip={{ word.id }}">Skip for now</a></div>{% endblock %}

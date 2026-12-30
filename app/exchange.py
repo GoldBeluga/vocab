@@ -13,16 +13,20 @@ from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from . import labels
 from .db import word_dict
 from .text import find_use, mark, MARK, normalise, usable_forms, visible
 
 MAX_REPLY = 200_000  # ten times a full batch
-LIMITS = {"word": 15, "sentence": 10, "writing": 2}  # per prompt: chat models cut long answers short
+LIMITS = {"word": 15, "sentence": 10, "writing": 2, "label": 60}  # per prompt: chat models cut long answers short
 # Bounds on the work a broken or hostile reply can cause. Real replies nest four levels deep.
 MAX_FAILURES = 100
 OPENING = re.compile(r"[\[{]")
 TOO_DEEP = re.compile(r'(?:[\[{]\s{0,20}(?:"[^"\n]{0,40}"\s{0,5}:\s{0,5})?){12}')
 WANTS_ENTRY = "(definition = '' OR (examples = '[]' AND key_ideas = '[]' AND ai_state <> 'done')) AND ai_state NOT IN ('spelling', 'pending')"
+
+
+WANTS_LABEL = f"NOT ({WANTS_ENTRY}) AND definition <> '' AND (part_of_speech = '' OR themes = '[]') AND ai_state NOT IN ('spelling', 'pending')"
 
 
 # ---------------------------------------------------------------- what to ask
@@ -42,6 +46,10 @@ class Task:
 
 def word_task(word: dict) -> Task:
     return Task("word", word["id"], {"term": word["term"], "source_sentence": MARK.sub(r"\1", word["source"]), "my_definition": word["definition"]}, word)
+
+
+def label_task(word: dict) -> Task:
+    return Task("label", word["id"], {"term": word["term"], "meaning": word["definition"]}, word)
 
 
 def sentence_task(row: dict) -> Task:
@@ -67,15 +75,19 @@ def collect(db) -> dict[str, list[Task]]:
         found = [db.execute("SELECT * FROM words WHERE id = ?", (f["id"],)).fetchone() for f in feedback.get("found", [])]
         if found := [word_dict(w) for w in found if w]:
             writings.append(writing_task(dict(row), found))
-    return {"sentence": [sentence_task(r) for r in sentences], "writing": writings, "word": [word_task(w) for w in words]}
+    return {"sentence": [sentence_task(r) for r in sentences], "writing": writings, "word": [word_task(w) for w in words],
+            "label": [label_task(word_dict(r)) for r in db.execute(f"SELECT * FROM words WHERE {WANTS_LABEL} ORDER BY id")]}
 
 
 def next_batch(tasks: dict[str, list[Task]]) -> list[Task]:
     return [task for kind, waiting in tasks.items() for task in waiting[:LIMITS[kind]]]
 
 
+LABELS = f"""- `part_of_speech`: exactly one of {", ".join(labels.TYPES)}.
+- `themes`: 1 to {labels.MAX_THEMES} for this sense, only from: {", ".join(labels.THEMES)}. Use "general" alone if none stands out."""
+
 RULES = {
-    "word": """## Items whose id starts with `word-`
+    "word": f"""## Items whose id starts with `word-`
 
 Write a dictionary entry for `term`, in the sense used in `source_sentence`. If `my_definition` is given, keep to that sense. Otherwise take the most common sense.
 
@@ -83,7 +95,8 @@ Write a dictionary entry for `term`, in the sense used in `source_sentence`. If 
 - `spelling_suggestion`: the right spelling if the term is clearly misspelt, otherwise "". British and American spellings are both right. If you suggest a spelling, leave every other field except `id` and `term` empty.
 - `definition`: one plain-English sentence. It becomes a quiz question, so it must not contain the term or a word of the same family.
 - `key_ideas`: 1 to 3 short, separate ideas that a correct explanation must contain.
-- `part_of_speech`, and `pronunciation` in IPA ("" for a phrase).
+{LABELS}
+- `pronunciation`: IPA ("" for a phrase).
 - `examples`: 3 varied, natural sentences that reveal the meaning, each using the term exactly once and unsplit. If the term contains a placeholder such as "someone" or "sth", fill it in naturally.
 - `synonyms`: up to 5 near-synonyms that also fit the definition. `collocations`: up to 5 common word partners. `forms`: up to 12 inflected forms, irregular ones first. For a phrase, write the whole phrase each time: "took off", not "took".
 - `hook`: word parts or etymology, only if they really reveal the meaning, otherwise "".
@@ -103,6 +116,13 @@ I wrote `sentence` to practise `term`, in the sense given by `meaning`, about `s
 - `explanation`: one or two sentences on why it works or how to fix it, without rewriting it for me.
 - `model_sentence`: a different good sentence for the same situation.
 """,
+    "label": f"""## Items whose id starts with `label-`
+
+Classify `term` in the sense given by `meaning`.
+
+- `term`: repeat it exactly as given.
+{LABELS}
+""",
     "writing": """## Items whose id starts with `writing-`
 
 I wrote `text` as a short discursive essay on `prompt`. For each entry in `targets`, say whether I used that word correctly in the given meaning.
@@ -113,10 +133,11 @@ I wrote `text` as a short discursive essay on `prompt`. For each entry in `targe
 }
 
 SHAPES = {
-    "word": {"id": "word-…", "term": "", "spelling_suggestion": "", "definition": "", "key_ideas": [""], "part_of_speech": "", "pronunciation": "",
+    "word": {"id": "word-…", "term": "", "spelling_suggestion": "", "definition": "", "key_ideas": [""], "part_of_speech": "", "themes": [""], "pronunciation": "",
              "examples": ["", "", ""], "synonyms": [""], "forms": [""], "collocations": [""], "hook": "", "situations": ["", "", "", "", ""]},
     "sentence": {"id": "sentence-…", "term": "", "correct_meaning": True, "shows_meaning": True, "fits_situation": True, "grammatical": True,
                  "natural": True, "main_issue": "", "explanation": "", "model_sentence": ""},
+    "label": {"id": "label-…", "term": "", "part_of_speech": "", "themes": [""]},
     "writing": {"id": "writing-…", "uses": [{"word_id": 0, "term": "", "correct": True, "comment": ""}], "overall": ""},
 }
 
@@ -223,6 +244,7 @@ class WordReply(Reply):
     examples: list[str] = Items
     spelling_suggestion: str = Field(default="", max_length=100)
     part_of_speech: str = Line
+    themes: list[str] = Items
     pronunciation: str = Line
     synonyms: list[str] = Items
     forms: list[str] = Items
@@ -230,12 +252,18 @@ class WordReply(Reply):
     hook: str = Paragraph
     situations: list[str] = Items
 
-    @field_validator("key_ideas", "examples", "synonyms", "forms", "collocations", "situations", mode="after")
+    @field_validator("key_ideas", "examples", "synonyms", "forms", "collocations", "situations", "themes", mode="after")
     @classmethod
     def short(cls, value):
         if any(len(v) > 500 for v in value):
             raise ValueError("an entry is far too long")
         return value[:12]  # too many is no reason to lose the entry
+
+
+class LabelReply(Reply):
+    term: str
+    part_of_speech: str = Field(max_length=300)
+    themes: list[str] = Field(max_length=50)
 
 
 class SentenceReply(Reply):
@@ -266,7 +294,7 @@ class WritingReply(Reply):
     overall: str = Paragraph
 
 
-MODELS = {"word": WordReply, "sentence": SentenceReply, "writing": WritingReply}
+MODELS = {"word": WordReply, "sentence": SentenceReply, "writing": WritingReply, "label": LabelReply}
 
 
 @dataclass
@@ -340,7 +368,23 @@ def refine(term: str, entry: dict) -> list[str]:
     keep("forms", usable_forms(term, entry["forms"]), "not a form of the whole term")
     keep("examples", [e for e in entry["examples"] if MARK.search(mark(e, term, entry["forms"], trust=False))], "the term is not in it as written")
     keep("situations", [s for s in entry["situations"] if not find_use(s, term, entry["forms"])], "it gives the word away")
+    kind, themes = labels.word_type(entry["part_of_speech"]), labels.themes(entry["themes"])
+    if entry["part_of_speech"] and not kind:
+        notes.append(f"Word type left out: “{entry['part_of_speech'][:40]}” is not on the list")
+    if entry["themes"] and not themes:
+        notes.append("Themes left out: none is on the list")
+    entry["part_of_speech"], entry["themes"] = kind, themes
     return notes
+
+
+def _check_label(reply: LabelReply) -> str:
+    kind, themes = labels.word_type(reply.part_of_speech), labels.themes(reply.themes)
+    if not kind:
+        return f"“{reply.part_of_speech[:40]}” is not a word type on the list"
+    if not themes:
+        return "no theme is on the list"
+    reply.part_of_speech, reply.themes = kind, themes
+    return ""
 
 
 def _check_word(task: Task, reply: WordReply) -> tuple[str, list[str]]:
@@ -355,6 +399,7 @@ def _check_word(task: Task, reply: WordReply) -> tuple[str, list[str]]:
     entry = reply.model_dump()
     notes = refine(term, entry)
     reply.forms, reply.examples, reply.situations = entry["forms"], entry["examples"], entry["situations"]
+    reply.part_of_speech, reply.themes = entry["part_of_speech"], entry["themes"]
     if not task.row["definition"] and find_use(reply.definition, term, reply.forms):
         notes.append("The definition contains the word. It will be blanked in questions.")
     return "", notes
@@ -370,7 +415,7 @@ def _check_writing(task: Task, reply: WritingReply) -> tuple[str, list[str]]:
     return "", []
 
 
-ANSWERS = {"word": {"definition", "spelling_suggestion", "key_ideas", "examples"}, "sentence": {"correct_meaning", "explanation"}, "writing": {"uses"}}
+ANSWERS = {"word": {"definition", "spelling_suggestion", "key_ideas", "examples"}, "sentence": {"correct_meaning", "explanation"}, "writing": {"uses"}, "label": {"part_of_speech", "themes"}}
 
 
 def _is_question(item: dict) -> bool:
@@ -396,6 +441,8 @@ def _judge(task: Task, item: dict) -> Result | str:
             return f"the answer is about “{reply.term[:60]}” instead"
         if task.kind == "word":
             problem, notes = _check_word(task, reply)
+        elif task.kind == "label":
+            problem = _check_label(reply)
         elif not reply.explanation:
             problem = "there is no explanation"
     return problem or Result(task, reply, notes)
@@ -433,7 +480,7 @@ def read(text: str, tasks: dict[str, list[Task]]) -> Outcome:
     for name, versions in answers.items():
         task = waiting.get(name)
         if not task:
-            parts = re.fullmatch(r"(word|sentence|writing)-(\d{1,15})-[0-9a-f]{8}", name)
+            parts = re.fullmatch(r"(word|sentence|writing|label)-(\d{1,15})-[0-9a-f]{8}", name)
             changed = parts and (parts[1], int(parts[2])) in places
             outcome.bad.append((clean(str(versions[0].get("term") or name))[:80] or "?", "it changed after the prompt was made, so it needs a new prompt"
                                 if changed else "nothing is waiting under this id. It may be saved already"))
