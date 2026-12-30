@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block title %}Check the answer – Vocab{% endblock %}
+{% block main %}<div class="narrow"><h1>{{ outcome.good|length }} ready to save</h1>
+<p class="muted">AI makes mistakes. Untick anything that looks wrong. Your own text is never overwritten.</p>
+<form method="post" action="/ai/apply" class="stack" data-once="Saving…"><textarea name="reply" hidden>{{ reply }}</textarea>
+<ul class="found">{% for r in outcome.good %}{% set t, a = r.task, r.reply %}<li><input type="checkbox" name="accept" value="{{ t.id }}" id="{{ t.id }}" checked><label for="{{ t.id }}">
+{% if t.kind == 'word' %}<strong>{{ t.row.term }}</strong>{% if a.spelling_suggestion and not t.row.spelling_ok %}<p>Did you mean “{{ a.spelling_suggestion }}”? You decide on the word’s page.</p>{% else %}
+{% if t.row.definition %}<p>{{ t.row.definition }} <span class="muted">(yours, kept)</span></p>{% else %}<p>{{ a.definition }}</p>{% endif %}
+{% if not t.row.examples %}{% for e in a.examples %}<p class="muted">{{ e }}</p>{% endfor %}{% endif %}
+<dl class="extras">{% for name, title in [('key_ideas', 'Key ideas'), ('forms', 'Forms'), ('synonyms', 'Synonyms'), ('collocations', 'Goes with'), ('situations', 'Write about'), ('part_of_speech', 'Type'), ('pronunciation', 'Sound'), ('hook', 'Hook')] if a[name] and not t.row[name] %}<div><dt>{{ title }}</dt><dd>{{ a[name] if a[name] is string else a[name]|join(' · ') }}</dd></div>{% endfor %}</dl>{% endif %}
+{% elif t.kind == 'sentence' %}<strong>{{ t.row.term }}: {{ 'passed' if a.passed else 'not yet' }}</strong><p>{{ t.row.text }}</p><p class="muted">{{ a.main_issue }} {{ a.explanation }}</p>
+{% else %}<strong>Free writing, {{ t.row.day }}</strong>{% for u in a.uses %}<p>{{ u.term }}: {{ 'used correctly' if u.correct else 'not quite' }}. <span class="muted">{{ u.comment }}</span></p>{% endfor %}<p class="muted">{{ a.overall }}</p>{% endif %}
+{% for note in r.notes %}<p class="muted">{{ note }}</p>{% endfor %}</label></li>{% endfor %}</ul>
+{% if outcome.bad %}<section class="panel"><h2>{{ outcome.bad|length }} not usable</h2><ul class="refused">{% for name, why in outcome.bad %}<li><b>{{ name }}</b>: {{ why }}</li>{% endfor %}</ul><p class="muted">Anything still waiting goes into the next prompt.</p></section>{% endif %}
+<button class="primary wide">Save ticked items</button><a class="button wide" href="/ai">Cancel</a></form></div>{% endblock %}

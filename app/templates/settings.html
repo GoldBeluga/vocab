@@ -14,6 +14,6 @@
 <label>Time <small>{{ timezone }} time</small><input type="time" name="reminder_time" value="{{ s.reminder_time }}" required></label>
 </section><button class="primary wide">Save settings</button></form>
 {% if telegram_on %}<form method="post" action="/settings/test-reminder"><button>Send a test message</button></form>{% else %}<p class="muted">Reminders are off. Set up Telegram in the .env file to turn them on.</p>{% endif %}
-<section class="panel"><h2>AI</h2><p>{% if ai_on %}On, using {{ model }}. Words, sentences and free writing you submit are sent to the Claude API.{% else %}Off. Nothing you write leaves this app. Add ANTHROPIC_API_KEY to the .env file to turn it on.{% endif %}</p></section>
+<section class="panel"><h2>AI</h2><p>{% if ai_on %}On, using {{ model }}. Words, sentences and free writing you submit are sent to the Claude API.{% else %}By hand: <a href="/ai">Ask AI</a> gives you a prompt for the Claude or ChatGPT plan you already have, and checks the answer you paste back. The app itself sends nothing.{% endif %}</p></section>
 <section class="panel"><h2>Your data</h2><p><a href="/export.csv">Words as CSV</a> · <a href="/export.json">Everything as JSON</a>. A daily backup is kept for 14 days in the data folder.</p></section>
 {% if locked %}<form method="post" action="/logout"><button>Sign out</button></form>{% endif %}</div>{% endblock %}

@@ -11,7 +11,7 @@
 {% elif word.ai_message %}<p class="notice">{{ word.ai_message }}</p>{% endif %}
 <div class="columns">
 <div class="entry">
-{% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet, so this word cannot be studied.</p>{% endif %}
+{% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet, so this word cannot be studied.{% if not ai_on %} <a href="/ai">Ask AI for one</a> or add your own.{% endif %}</p>{% endif %}
 <div class="actions">
 <a class="button" href="/words/{{ word.id }}/edit">Edit</a>
 {% if ai_on and word.ai_state != 'pending' %}<form method="post" action="/words/{{ word.id }}/describe"><button>Fill gaps with AI</button></form>{% endif %}

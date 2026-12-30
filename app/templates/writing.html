@@ -2,6 +2,7 @@
 {% block main %}<div class="narrow"><p class="muted">Free writing, {{ w.day }}</p><h1 class="prompt">{{ w.prompt }}</h1><p class="cue prose">{{ w.text }}</p>
 {% if feedback.problem %}<p class="notice">{{ feedback.problem }} Decide for yourself below.</p>{% endif %}
 {% if feedback.overall %}<p>{{ feedback.overall }}</p>{% endif %}
+{% if not ai_on and feedback.found and feedback.confirmed is not defined and not feedback.checked %}<p class="notice">You can <a href="/ai">ask AI to check it</a> first, or decide yourself below.</p>{% endif %}
 <h2>Words you reached for</h2>
 {% if not feedback.found %}<p>None of your Use words this time. That is normal early on.</p>
 {% elif feedback.confirmed is defined %}<ul class="ticks">{% for f in feedback.found %}<li class="{{ 'yes' if f.id in feedback.confirmed else 'no' }}"><a href="/words/{{ f.id }}">{{ f.term }}</a>: {{ 'counted as a real use' if f.id in feedback.confirmed else 'not counted' }}{% if f.comment %}. {{ f.comment }}{% endif %}</li>{% endfor %}</ul>

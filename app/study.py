@@ -11,7 +11,7 @@ import json
 from datetime import date, timedelta
 
 from .db import get_setting, word_dict
-from .text import find_use, gap_sentence, hide, is_close, normalise
+from .text import answer_key, find_use, gap_sentence, hide, is_close, normalise
 
 LEARN_HITS = 2            # correct recalls on day one
 STEPS_BACK = 2            # how far a miss sends a card down the ladder
@@ -87,7 +87,7 @@ ACTIVE = """
 
 SENTENCES = """
     FROM words w WHERE status = 'active' AND track = 'use' AND sentence_due <= :today
-      AND NOT EXISTS (SELECT 1 FROM sentences s WHERE s.word_id = w.id AND s.day = :today)
+      AND NOT EXISTS (SELECT 1 FROM sentences s WHERE s.word_id = w.id AND (s.day = :today OR s.passed IS NULL))
 """
 
 
@@ -177,10 +177,10 @@ def question(card: dict, word: dict) -> dict:
 
 def grade_produced(card: dict, word: dict, typed: str) -> str:
     """'right', 'wrong', 'close' (counts as a miss) or 'synonym' (ask again, no penalty)."""
-    answer = normalise(typed)
-    if answer in {normalise(word["term"]), normalise(question(card, word)["form"])}:
+    answer = answer_key(typed)
+    if answer in {answer_key(word["term"]), answer_key(question(card, word)["form"])}:
         return "right"
-    if answer and answer in {normalise(s) for s in word["synonyms"]}:
+    if answer and answer in {answer_key(s) for s in word["synonyms"]}:
         return "synonym"
     return "close" if is_close(typed, word["term"]) else "wrong"
 
@@ -339,8 +339,8 @@ def repeats(db, word_id: int, text: str) -> bool:
 
 
 def extra_words(db, today: date) -> list[dict]:
-    """Practised Use words that have no sentence yet today."""
-    written = {r["word_id"] for r in db.execute("SELECT word_id FROM sentences WHERE day = ?", (iso(today),))}
+    """Practised Use words with no sentence yet today and none waiting to be judged."""
+    written = {r["word_id"] for r in db.execute("SELECT word_id FROM sentences WHERE day = ? OR passed IS NULL", (iso(today),))}
     return [w for w in writing_targets(db, today, 30) if w["id"] not in written]
 
 

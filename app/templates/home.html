@@ -10,11 +10,16 @@
   <h1><span class="big">{{ due.total }}</span> <span>left today</span></h1>
   <ul class="split"><li><b>{{ due.review + due.again }}</b> to recall</li><li><b>{{ due.new }}</b> new</li><li><b>{{ due.sentences }}</b> to write</li></ul>
   <a class="button light" href="/study">{{ 'Carry on' if due.done else 'Start studying' }} {{ icon('arrow') }}</a>
+  {% elif undefined and not due.done %}<h1 class="hero-title">Your words need definitions first.</h1><p>Then you can start studying them.</p>
+  <a class="button light" href="{{ '/words?show=todo' if ai_on else '/ai' }}">{{ 'Add definitions' if ai_on else 'Ask AI for them' }} {{ icon('arrow') }}</a>
   {% else %}<h1 class="hero-title">All done for today.</h1><p>{{ due.done }} answered. Extra recall now would add little.</p>
   <a class="button light" href="/add">Add words {{ icon('add') }}</a>{% endif %}
 </section>
 {% if due.held_back %}<p class="notice">{{ due.held_back }} more are waiting past your daily limit. No new words are added until you catch up.</p>{% endif %}
-{% if undefined %}<a class="notice" href="/words?show=todo">{{ undefined }} queued {{ 'word needs' if undefined == 1 else 'words need' }} a definition before you can study {{ 'it' if undefined == 1 else 'them' }}. <b>Add definitions</b></a>{% endif %}
+{% if spelling %}<p class="notice">Check the spelling: {% for w in spelling %}<a href="/words/{{ w.id }}">{{ w.term }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if unjudged %}<a class="notice" href="/sentence/result/{{ unjudged[0].key }}">{{ unjudged|length }} {{ 'sentence was' if unjudged|length == 1 else 'sentences were' }} never judged. <b>Judge now</b></a>{% endif %}
+{% if undefined and ai_on %}<a class="notice" href="/words?show=todo">{{ undefined }} queued {{ 'word needs' if undefined == 1 else 'words need' }} a definition before you can study {{ 'it' if undefined == 1 else 'them' }}. <b>Add definitions</b></a>{% endif %}
+{% if waiting and (due.total or due.done or not undefined) %}<a class="banner c-recognise" href="/ai"><span>{{ waiting }} {{ 'thing' if waiting == 1 else 'things' }} to ask AI about</span>{{ icon('arrow') }}</a>{% endif %}
 {% if writing %}<a class="banner c-use" href="/write"><span>This week’s free writing is ready</span>{{ icon('arrow') }}</a>{% endif %}
 
 <div class="grid">

@@ -20,13 +20,14 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
+from starlette.exceptions import HTTPException as AnyHTTPException
 
-from . import study
+from . import exchange, study
 from .ai import AI, AIError
 from .background import Loop, run_due_jobs, send_telegram
 from .config import Config
 from .db import DEFAULTS, JSON_FIELDS, Store, get_setting, set_setting, word_dict
-from .text import MARK, find_use, hide, mark, normalise
+from .text import MARK, find_use, hide, mark, normalise, visible
 
 HERE = Path(__file__).parent
 MAX_TEXT = 8000
@@ -160,8 +161,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    @app.exception_handler(HTTPException)
-    def show_error(request: Request, error: HTTPException):
+    @app.exception_handler(AnyHTTPException)  # the framework's own errors too, such as an unknown address
+    def show_error(request: Request, error: AnyHTTPException):
         return page(request, "error.html", error.status_code, detail=error.detail)
 
     @app.exception_handler(RequestValidationError)
@@ -207,10 +208,16 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     def home(request: Request):
         today = config.today()
         with store.tx() as db:
+            tasks = exchange.collect(db)
             return page(request, "home.html", due=study.counts(db, today), writing=study.writing_due(db, today),
+                        waiting=0 if ai.enabled else sum(map(len, tasks.values())),
+                        unjudged=tasks["sentence"] if ai.enabled else [], spelling=spelling_questions(db),
                         progress=study.progress(db, today), suggested=study.suggestions(db),
-                        undefined=db.execute("SELECT COUNT(*) FROM words WHERE status = 'queued' AND (definition = '' OR ai_state = 'spelling') AND ai_state <> 'pending'").fetchone()[0],
+                        undefined=db.execute("SELECT COUNT(*) FROM words WHERE status = 'queued' AND definition = '' AND ai_state NOT IN ('pending', 'spelling')").fetchone()[0],
                         total=db.execute("SELECT COUNT(*) FROM words").fetchone()[0])
+
+    def spelling_questions(db):
+        return db.execute("SELECT id, term FROM words WHERE ai_state = 'spelling' ORDER BY id LIMIT 10").fetchall()
 
     # ------------------------------------------------------------ catalogue
 
@@ -230,25 +237,28 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                 db.execute("UPDATE words SET ai_state = ?, ai_message = ? WHERE id = ? AND ai_state = 'pending'",
                            ("pending" if wait else "failed", str(error) if isinstance(error, AIError) else "The lookup failed.", word_id))
             return not wait
-        found = entry.model_dump()
-        suggestion = found.pop("spelling_suggestion").strip()
-        misspelt = suggestion and normalise(suggestion) != normalise(word["term"]) and not word["spelling_ok"]
-        # The model's own brackets are not trusted: the gap must match what will be accepted as the answer.
-        examples = [mark(e, word["term"], found["forms"], trust=False) for e in found["examples"]]
-        found["examples"] = [e for e in examples if MARK.search(e)]
         asked = word
         with store.tx() as db:
             word = study.get_word(db, word_id)
             if not word or any(word[k] != asked[k] for k in ("term", "source", "definition")):
                 return True  # edited meanwhile: still pending, so it is looked up again
-            if misspelt:
-                db.execute("UPDATE words SET ai_state = 'spelling', ai_message = ? WHERE id = ?", (" ".join(suggestion.split())[:100], word_id))
-                return True
-            changes = {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in found.items() if not word[k]}
-            changes["ai_state"] = "done"
-            changes["ai_message"] = ""
-            db.execute(f"UPDATE words SET {', '.join(k + ' = ?' for k in changes)} WHERE id = ?", [*changes.values(), word_id])
+            fill_entry(db, word, entry.model_dump())
         return True
+
+    def fill_entry(db, word: dict, entry: dict):
+        """Store an AI entry in the empty fields only. A likely misspelling waits for the user instead."""
+        suggestion = " ".join(entry["spelling_suggestion"].split())[:100]
+        if exchange.misspelt(word, suggestion):
+            db.execute("UPDATE words SET ai_state = 'spelling', ai_message = ? WHERE id = ?", (suggestion, word["id"]))
+            return
+        fields = ("definition", "key_ideas", "part_of_speech", "pronunciation", "examples", "synonyms", "forms", "collocations", "hook", "situations")
+        found = {k: entry[k] for k in fields}
+        exchange.refine(word["term"], found)
+        # The model's own brackets are not trusted: the gap must match what will be accepted as the answer.
+        found["examples"] = [mark(e, word["term"], found["forms"], trust=False) for e in found["examples"]]
+        changes = {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in found.items() if not word[k]}
+        changes |= {"ai_state": "done", "ai_message": ""}
+        db.execute(f"UPDATE words SET {', '.join(k + ' = ?' for k in changes)} WHERE id = ?", [*changes.values(), word["id"]])
 
     def describe_pending():
         """Look up waiting words one at a time. The queue is in the database, so a restart loses nothing."""
@@ -270,7 +280,7 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         return cursor.lastrowid
 
     def clean_term(term: str) -> str:
-        term = " ".join(term.split())
+        term = " ".join(visible(term).split())
         if not normalise(term) or len(term) > 100:
             raise HTTPException(400, "A word or phrase needs between 1 and 100 characters.")
         return term
@@ -707,6 +717,69 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             if find_use(sentence, word["term"], word["forms"]):
                 return sentence.strip()
         return text[:300]
+
+    # ------------------------------------------------------------ AI by hand: a prompt out, a checked reply in
+
+    Pasted = Annotated[str, Form(max_length=exchange.MAX_REPLY)]
+
+    @app.get("/ai")
+    def ai_page(request: Request):
+        with store.tx() as db:
+            tasks = exchange.collect(db)
+        return show_ai(request, tasks)
+
+    def show_ai(request: Request, tasks: dict, status: int = 200, reply: str = "", outcome=None):
+        batch = exchange.next_batch(tasks)
+        with store.tx() as db:
+            spelling = spelling_questions(db)
+        return page(request, "ai.html", status, spelling=spelling, unjudged=tasks["sentence"], waiting={k: len(v) for k, v in tasks.items()}, batch=len(batch), total=sum(map(len, tasks.values())),
+                    prompt=exchange.prompt(batch) if batch else "", reply=reply, outcome=outcome)
+
+    @app.get("/ai/PROMPT.md")
+    def prompt_file():
+        with store.tx() as db:
+            batch = exchange.next_batch(exchange.collect(db))
+        if not batch:
+            raise HTTPException(404, "Nothing is waiting for AI right now.")
+        return Response(exchange.prompt(batch), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": "attachment; filename=PROMPT.md"})
+
+    @app.post("/ai/check")
+    def check_reply(request: Request, reply: Pasted = ""):
+        """Show what would be saved. Writes nothing."""
+        with store.tx() as db:
+            tasks = exchange.collect(db)
+        outcome = exchange.read(reply, tasks)
+        if not outcome.good:
+            return show_ai(request, tasks, 400, reply, outcome)
+        return page(request, "ai_preview.html", outcome=outcome, reply=reply)
+
+    @app.post("/ai/apply")
+    def apply_reply(reply: Pasted = "", accept: Annotated[list[str], Form()] = []):
+        """Checked again from the start: the preview page is no proof of anything. All or nothing."""
+        today, saved = config.today(), 0
+        with store.tx() as db:
+            for result in exchange.read(reply, exchange.collect(db)).good:
+                task, found = result.task, result.reply.model_dump()
+                if task.id not in accept:
+                    continue
+                if task.kind == "word":
+                    fill_entry(db, task.row, found)
+                elif task.kind == "sentence":
+                    db.execute("UPDATE sentences SET feedback = ? WHERE id = ?", (json.dumps(found), task.key))
+                    study.judge_sentence(db, today, task.key, result.reply.passed, "ai")
+                else:
+                    feedback, uses = json.loads(task.row["feedback"]), {u["word_id"]: u for u in found["uses"]}
+                    for word in feedback["found"]:
+                        if use := uses.get(word["id"]):
+                            word |= {"correct": use["correct"], "comment": use["comment"]}
+                    feedback |= {"overall": found["overall"], "checked": True}
+                    db.execute("UPDATE writings SET feedback = ? WHERE id = ?", (json.dumps(feedback), task.key))
+                saved += 1
+            left = sum(map(len, exchange.collect(db).values()))
+        missed = len(set(accept)) - saved
+        if not accept:
+            return go("/ai", "Nothing was saved: no item was ticked.")
+        return go("/ai", f"{saved} saved." + (f" {missed} not saved: changed meanwhile, or saved already." if missed else "") + (f" {left} still waiting." if left else ""))
 
     # ------------------------------------------------------------ settings and export
 

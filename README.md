@@ -20,13 +20,19 @@ Open <http://localhost:8000>.
 
 | Optional | What it adds | Setting in `.env` |
 |---|---|---|
-| Claude API key | Definitions, examples, feedback on your sentences and writing | `ANTHROPIC_API_KEY` |
+| Claude API key | Asks AI automatically instead of by copy and paste. Billed separately from any Claude plan | `ANTHROPIC_API_KEY` |
 | Telegram bot | One reminder a day, only when something is due | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
 | Password | Needed before you open the app to other devices | `APP_PASSWORD`, then `BIND_ADDRESS=0.0.0.0` |
 
 After changing `.env`, run `docker compose up -d` again.
 
-**Without an API key** everything still works, but you write the definitions and judge your own sentences. **With one**, the words, sentences and writing you submit are sent to the Claude API, which charges for each request. The default model also needs an API organisation with 30-day data retention. To use another model, set `AI_MODEL`.
+### Using AI with the plan you already have
+
+No API key is needed. Open **Ask AI**, copy the prompt (or download `PROMPT.md`), paste it into Claude or ChatGPT, and paste the answer back. One prompt covers up to 15 words, 10 sentences and 2 pieces of free writing.
+
+The answer is treated as untrusted. Every item is checked on its own, answers to something you have edited since are refused, a cut-off answer still yields its complete items, and nothing is saved until you have seen it and agreed. Your own text is never overwritten. You can always write definitions and judge sentences yourself instead.
+
+**With an API key**, the words, sentences and writing you submit are sent to the Claude API, which charges for each request. The default model also needs an API organisation with 30-day data retention. To use another model, set `AI_MODEL`.
 
 **Telegram:** create a bot with `@BotFather`, send it any message, then find your chat ID in `https://api.telegram.org/bot<token>/getUpdates`.
 
@@ -86,4 +92,4 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-`app/study.py` holds the learning rules, `app/text.py` matches words in text, `app/ai.py` makes the Claude calls, `app/main.py` serves the pages.
+`app/study.py` holds the learning rules, `app/text.py` matches words in text, `app/exchange.py` writes prompts and checks pasted answers, `app/ai.py` makes the optional Claude API calls, `app/main.py` serves the pages.

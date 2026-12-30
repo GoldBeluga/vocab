@@ -13,7 +13,7 @@
 <label class="check"><input type="checkbox" name="another_sense" value="1" required autofocus> This is a different meaning, so add it as its own entry</label></div>{% endif %}
 {{ goals(form.goal) }}
 <label>Sentence you found it in <small>Optional. It picks the right meaning.</small><textarea name="source" rows="2" maxlength="8000">{{ form.source }}</textarea></label>
-<label>Definition <small>{{ 'Optional. AI writes one if you leave it empty.' if ai_on else 'Needed before you can study the word.' }}</small><textarea name="definition" rows="2" maxlength="8000">{{ form.definition }}</textarea></label>
+<label>Definition <small>{{ 'Optional. AI writes one if you leave it empty.' if ai_on else 'Optional. You can ask AI for it later.' }}</small><textarea name="definition" rows="2" maxlength="8000">{{ form.definition }}</textarea></label>
 <details {{ 'open' if form.note or form.tags or form.starred }}><summary>Note, tags and star</summary><div class="stack">
 <label>Note or memory hook <input name="note" value="{{ form.note }}"></label>
 <label>Tags <small>Separate with commas</small><input name="tags" value="{{ form.tags }}"></label>

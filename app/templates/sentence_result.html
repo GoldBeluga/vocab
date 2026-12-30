@@ -5,13 +5,14 @@
 {% set f = s.feedback %}
 {% if s.passed is none %}
   {% if f.error %}<p class="notice">{{ f.error }} Judge it yourself this time.</p>{% endif %}
-  <h2>Compare it with these</h2><p class="definition"><strong>{{ word.term }}</strong>: {{ word.definition }}</p>
+  {% if not ai_on %}<a class="button primary wide" href="/study">Leave it for AI, carry on</a><p class="muted">It joins the next prompt under Ask AI.</p>{% endif %}
+  <h2>{{ 'Compare it with these' if ai_on else 'Or judge it yourself now' }}</h2><p class="definition"><strong>{{ word.term }}</strong>: {{ word.definition }}</p>
   <ul>{% for e in word.examples %}<li>{{ e|highlight }}</li>{% endfor %}</ul>
   <form method="post" action="/sentence/result/{{ s.id }}/judge" class="stack"><fieldset><legend>Tick only what you are sure of</legend>
   <label class="check"><input type="checkbox" name="checks" value="meaning"> It has exactly this meaning</label>
   <label class="check"><input type="checkbox" name="checks" value="shows"> A reader could tell that I know the word</label>
   <label class="check"><input type="checkbox" name="checks" value="grammar"> The grammar is right</label>
-  <label class="check"><input type="checkbox" name="checks" value="natural"> A careful native writer could have written it</label></fieldset><button class="primary wide">Save</button></form>
+  <label class="check"><input type="checkbox" name="checks" value="natural"> A careful native writer could have written it</label></fieldset><button class="{{ 'primary ' if ai_on }}wide">Save my verdict</button></form>
 {% else %}
   {% if f.explanation is defined %}{{ m.verdict(f) }}{% elif f.main_issue %}<p>{{ f.main_issue }}</p><p class="definition">{{ word.definition }}</p>{% endif %}
   {% if s.judge in ('ai', 'overruled') %}<form method="post" action="/sentence/result/{{ s.id }}/judge"><button class="quiet" name="overrule" value="{{ 'fail' if s.passed else 'pass' }}">{{ 'The AI is wrong: change to “not yet”' if s.passed else 'The AI is wrong: change to “passed”' }}</button></form>{% endif %}

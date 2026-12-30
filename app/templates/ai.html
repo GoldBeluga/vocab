@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% block title %}Ask AI – Vocab{% endblock %}
+{% block main %}<div class="narrow"><h1>Ask AI</h1>
+{% if spelling %}<p class="notice">Check the spelling: {% for w in spelling %}<a href="/words/{{ w.id }}">{{ w.term }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+{% if total %}<p>{% for kind, one, many in [('sentence', 'sentence to judge', 'sentences to judge'), ('writing', 'free writing to check', 'free writings to check'), ('word', 'word to describe', 'words to describe')] if waiting[kind] %}<b>{{ waiting[kind] }}</b> {{ one if waiting[kind] == 1 else many }}{{ ' · ' if not loop.last }}{% endfor %}</p>
+<p class="muted">Use the Claude or ChatGPT plan you already have. Nothing is sent until you paste it there yourself.{% if unjudged %} You can also <a href="/sentence/result/{{ unjudged[0].key }}">judge {{ 'it' if unjudged|length == 1 else 'sentences' }} yourself</a>.{% endif %}</p>
+{% if outcome %}<div class="notice" role="alert"><p><strong>{{ outcome.problem or 'None of the answers could be used.' }}</strong></p>
+{% if outcome.bad %}<ul class="refused">{% for name, why in outcome.bad %}<li><b>{{ name }}</b>: {{ why }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+<ol class="steps">
+<li><section class="panel"><h2>Copy the prompt</h2>
+{% if batch < total %}<p class="muted">This one covers {{ batch }} of {{ total }}, because chats cut long answers short. The rest come next.</p>{% endif %}
+<textarea class="code" id="prompt" rows="6" readonly aria-label="Prompt">{{ prompt }}</textarea>
+<div class="actions fill"><button type="button" class="primary" data-copy="prompt">Copy prompt</button><a class="button" href="/ai/PROMPT.md" download>Download PROMPT.md</a></div></section></li>
+<li><section class="panel"><h2>Paste it into Claude or ChatGPT</h2><p class="muted">Start a new chat, or attach the file. Wait for the whole answer, then copy it.</p></section></li>
+<li><section class="panel"><h2>Paste the answer here</h2>
+<form method="post" action="/ai/check" class="stack" data-once="Checking…"><textarea class="code" name="reply" rows="8" required maxlength="200000" aria-label="Answer" placeholder="{{ '{ "items": [ … ] }' }}">{{ reply }}</textarea>
+<button class="primary wide">Check the answer</button><p class="muted">You see everything before it is saved.</p></form></section></li></ol>
+{% else %}<p>Nothing is waiting. New words without a definition, sentences you leave for AI and free writing collect here.</p><p><a class="button primary" href="/add">Add words</a></p>{% endif %}</div>{% endblock %}

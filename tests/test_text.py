@@ -43,3 +43,8 @@ def test_is_close(a, b, close):
 
 def test_normalise():
     assert normalise("  Don’t   Panic. ") == "don't panic"
+
+
+def test_placeholders_are_interchangeable_in_answers():
+    from app.text import answer_key
+    assert answer_key("Take somebody for granted") == answer_key("take sb for granted") != answer_key("take sth for granted")

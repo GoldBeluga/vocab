@@ -69,6 +69,19 @@ if ("speechSynthesis" in window) document.querySelectorAll(".speak").forEach((bu
   });
 });
 
+document.querySelectorAll("[data-copy]").forEach((button) => button.addEventListener("click", async () => {
+  const box = document.getElementById(button.dataset.copy);
+  let copied = false;
+  try { await navigator.clipboard.writeText(box.value); copied = true; } catch {
+    // Clipboard access needs HTTPS or localhost. Elsewhere, fall back to the older way.
+    box.focus(); box.select();
+    copied = document.execCommand("copy");
+  }
+  const label = button.textContent;
+  button.textContent = copied ? "Copied" : "Press Ctrl+C or ⌘C to copy";
+  setTimeout(() => { button.textContent = label; }, 2500);
+}));
+
 const wait = $("[data-refresh]");
 if (wait) setInterval(() => {
   // Never reload over something being typed.
