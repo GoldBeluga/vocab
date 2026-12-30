@@ -23,7 +23,8 @@ def test_themes():
 def test_old_database_is_upgraded(tmp_path):
     path = tmp_path / "vocab.db"
     db = sqlite3.connect(path)
-    db.executescript(SCHEMA.replace("    themes TEXT NOT NULL DEFAULT '[]',\n", ""))
+    old = "\n".join(line for line in SCHEMA.splitlines() if not line.strip().startswith(("themes", "purpose_")))
+    db.executescript(old)
     db.executemany("INSERT INTO words (term, part_of_speech, definition, created_day) VALUES (?, ?, 'd', '2026-01-01')", [("a", "Adj."), ("b", "my own type")])
     db.commit()
     db.close()

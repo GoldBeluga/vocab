@@ -258,6 +258,14 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         # The model's own brackets are not trusted: the gap must match what will be accepted as the answer.
         found["examples"] = [mark(e, word["term"], found["forms"], trust=False) for e in found["examples"]]
         fill_gaps(db, word, found, ai_state="done", ai_message="")
+        settle_purpose(db, word, entry)
+
+    def settle_purpose(db, word: dict, entry: dict):
+        """Recognise or Use, if the user left that to AI."""
+        track = labels.purpose(entry["purpose"])
+        if word["purpose_ai"] == "waiting" and track:
+            study.set_track(db, config.today(), word, track)
+            db.execute("UPDATE words SET purpose_ai = 'done', purpose_why = ? WHERE id = ?", (" ".join(entry["purpose_reason"].split())[:500], word["id"]))
 
     def fill_gaps(db, word: dict, found: dict, **also):
         changes = {k: json.dumps(v) if k in JSON_FIELDS else v for k, v in found.items() if not word[k]} | also
@@ -288,8 +296,9 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             raise HTTPException(400, "A word or phrase needs between 1 and 100 characters.")
         return term
 
-    def purpose(value: str) -> tuple[str, str]:
-        choices = {"recognise": ("queued", "recognise"), "use": ("queued", "use"), "saved": ("saved", "recognise")}
+    def purpose(value: str) -> tuple[str, str, str]:
+        # Until AI has decided, a word is studied as a Recognise word.
+        choices = {"recognise": ("queued", "recognise", ""), "use": ("queued", "use", ""), "saved": ("saved", "recognise", ""), "ai": ("queued", "recognise", "waiting")}
         if value not in choices:
             raise HTTPException(400, "Unknown choice.")
         return choices[value]
@@ -304,20 +313,20 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     @app.post("/add")
     def add(request: Request, term: Text, definition: Text = "", source: Text = "", note: Text = "",
             tags: Text = "", goal: Text = "recognise", starred: Text = "", another_sense: Text = ""):
-        term, (status, track) = clean_term(term), purpose(goal)
+        term, (status, track, purpose_ai) = clean_term(term), purpose(goal)
         with store.tx() as db:
             same = same_term(db, term)
             if same and not another_sense:
                 form = {"term": term, "definition": definition, "source": source, "note": note, "tags": tags, "goal": goal, "starred": starred}
                 return page(request, "add.html", 409, form=form, same=same)
             word_id = add_word(db, term, status, track, definition=definition.strip(), source=mark(source, term),
-                               note=note.strip(), tags=clean_tags(tags), starred=int(bool(starred)))
+                               note=note.strip(), tags=clean_tags(tags), starred=int(bool(starred)), purpose_ai=purpose_ai)
         describer.wake()
         return go(f"/words/{word_id}", f"“{term}” added.")
 
     @app.post("/add/many")
     def add_many(many: Annotated[str, Form(max_length=200_000)], goal: Text = "recognise", tags: Text = "", fill: Text = ""):
-        status, track = purpose(goal)
+        status, track, purpose_ai = purpose(goal)
         added, skipped, seen = [], 0, set()
         with store.tx() as db:
             for line in lines(many):
@@ -327,8 +336,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                     skipped += 1
                     continue
                 seen.add(normalise(term))
-                added.append(add_word(db, term, status, track, definition=definition, tags=clean_tags(tags),
-                                      ai_state="pending" if ai.enabled and fill else ""))
+                added.append(add_word(db, term, status, track, definition=definition, tags=clean_tags(tags), purpose_ai=purpose_ai,
+                                      ai_state="pending" if ai.enabled and (fill or purpose_ai) else ""))
         describer.wake()
         message = f"{len(added)} added." + (f" {skipped} skipped (already in the catalogue, repeated or not valid)." if skipped else "")
         return go("/words", message)
@@ -453,7 +462,25 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         with store.tx() as db:
             word = word_or_404(db, word_id)
             study.set_track(db, config.today(), word, track)
+            db.execute("UPDATE words SET purpose_ai = '', purpose_why = '' WHERE id = ?", (word_id,))  # the user's choice stands
         return go("/" if back == "home" else f"/words/{word_id}", f"“{word['term']}” is now a {track.capitalize()} word.")
+
+    @app.post("/words/{word_id}/purpose")
+    def leave_purpose_to_ai(word_id: int):
+        with store.tx() as db:
+            word_or_404(db, word_id)
+            db.execute("UPDATE words SET purpose_ai = 'waiting', purpose_why = '' WHERE id = ?", (word_id,))
+            if ai.enabled:
+                db.execute("UPDATE words SET ai_state = 'pending', ai_message = '' WHERE id = ? AND ai_state <> 'spelling'", (word_id,))
+        describer.wake()
+        return go(f"/words/{word_id}")
+
+    @app.post("/ai/purposes")
+    def leave_all_purposes_to_ai():
+        """Words added before AI could decide. The preview still lets the user keep any of them as they are."""
+        with store.tx() as db:
+            n = db.execute("UPDATE words SET purpose_ai = 'waiting' WHERE purpose_ai = '' AND status <> 'saved'").rowcount
+        return go("/ai", f"{n} {'word is' if n == 1 else 'words are'} in the queue for AI to decide.")
 
     @app.post("/words/{word_id}/status")
     def change_status(word_id: int, status: Text):
@@ -772,7 +799,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         batch = exchange.next_batch(tasks)
         with store.tx() as db:
             spelling = spelling_questions(db)
-        return page(request, "ai.html", status, spelling=spelling, unjudged=tasks["sentence"], waiting={k: len(v) for k, v in tasks.items()}, batch=len(batch), total=sum(map(len, tasks.values())),
+            chosen = db.execute("SELECT COUNT(*) FROM words WHERE purpose_ai = '' AND status <> 'saved'").fetchone()[0]
+        return page(request, "ai.html", status, spelling=spelling, chosen=chosen, unjudged=tasks["sentence"], waiting={k: len(v) for k, v in tasks.items()}, batch=len(batch), total=sum(map(len, tasks.values())),
                     prompt=exchange.prompt(batch) if batch else "", reply=reply, outcome=outcome, back=back)
 
     @app.get("/ai/PROMPT.md")
@@ -805,7 +833,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                 if task.kind == "word":
                     fill_entry(db, task.row, found)
                 elif task.kind == "label":
-                    fill_gaps(db, task.row, {k: found[k] for k in ("part_of_speech", "themes")})
+                    fill_gaps(db, task.row, {k: found[k] for k in ("part_of_speech", "themes")}, ai_message="")
+                    settle_purpose(db, task.row, found)
                 elif task.kind == "sentence":
                     db.execute("UPDATE sentences SET feedback = ? WHERE id = ?", (json.dumps(found), task.key))
                     study.judge_sentence(db, today, task.key, result.reply.passed, "ai")

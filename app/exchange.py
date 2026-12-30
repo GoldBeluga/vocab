@@ -26,7 +26,7 @@ TOO_DEEP = re.compile(r'(?:[\[{]\s{0,20}(?:"[^"\n]{0,40}"\s{0,5}:\s{0,5})?){12}'
 WANTS_ENTRY = "(definition = '' OR (examples = '[]' AND key_ideas = '[]' AND ai_state <> 'done')) AND ai_state NOT IN ('spelling', 'pending')"
 
 
-WANTS_LABEL = f"NOT ({WANTS_ENTRY}) AND definition <> '' AND (part_of_speech = '' OR themes = '[]') AND ai_state NOT IN ('spelling', 'pending')"
+WANTS_LABEL = f"NOT ({WANTS_ENTRY}) AND definition <> '' AND (part_of_speech = '' OR themes = '[]' OR purpose_ai = 'waiting') AND ai_state NOT IN ('spelling', 'pending')"
 
 
 # ---------------------------------------------------------------- what to ask
@@ -44,12 +44,16 @@ class Task:
         self.id = f"{self.kind}-{self.key}-{digest}"
 
 
+def _purpose_wanted(word: dict) -> dict:
+    return {"decide_purpose": True} if word["purpose_ai"] == "waiting" else {}
+
+
 def word_task(word: dict) -> Task:
-    return Task("word", word["id"], {"term": word["term"], "source_sentence": MARK.sub(r"\1", word["source"]), "my_definition": word["definition"]}, word)
+    return Task("word", word["id"], {"term": word["term"], "source_sentence": MARK.sub(r"\1", word["source"]), "my_definition": word["definition"], **_purpose_wanted(word)}, word)
 
 
 def label_task(word: dict) -> Task:
-    return Task("label", word["id"], {"term": word["term"], "meaning": word["definition"]}, word)
+    return Task("label", word["id"], {"term": word["term"], "meaning": word["definition"], **_purpose_wanted(word)}, word)
 
 
 def sentence_task(row: dict) -> Task:
@@ -84,7 +88,8 @@ def next_batch(tasks: dict[str, list[Task]]) -> list[Task]:
 
 
 LABELS = f"""- `part_of_speech`: exactly one of {", ".join(labels.TYPES)}.
-- `themes`: 1 to {labels.MAX_THEMES} for this sense, only from: {", ".join(labels.THEMES)}. Use "general" alone if none stands out."""
+- `themes`: 1 to {labels.MAX_THEMES} for this sense, only from: {", ".join(labels.THEMES)}. Use "general" alone if none stands out.
+- `purpose` and `purpose_reason`: only for items with `decide_purpose`, otherwise "". `purpose` is "use" or "recognise", and `purpose_reason` is one short sentence on why. {labels.PURPOSE_STANDARD}"""
 
 RULES = {
     "word": f"""## Items whose id starts with `word-`
@@ -133,11 +138,11 @@ I wrote `text` as a short discursive essay on `prompt`. For each entry in `targe
 }
 
 SHAPES = {
-    "word": {"id": "word-…", "term": "", "spelling_suggestion": "", "definition": "", "key_ideas": [""], "part_of_speech": "", "themes": [""], "pronunciation": "",
+    "word": {"id": "word-…", "term": "", "spelling_suggestion": "", "definition": "", "key_ideas": [""], "part_of_speech": "", "themes": [""], "purpose": "", "purpose_reason": "", "pronunciation": "",
              "examples": ["", "", ""], "synonyms": [""], "forms": [""], "collocations": [""], "hook": "", "situations": ["", "", "", "", ""]},
     "sentence": {"id": "sentence-…", "term": "", "correct_meaning": True, "shows_meaning": True, "fits_situation": True, "grammatical": True,
                  "natural": True, "main_issue": "", "explanation": "", "model_sentence": ""},
-    "label": {"id": "label-…", "term": "", "part_of_speech": "", "themes": [""]},
+    "label": {"id": "label-…", "term": "", "part_of_speech": "", "themes": [""], "purpose": "", "purpose_reason": ""},
     "writing": {"id": "writing-…", "uses": [{"word_id": 0, "term": "", "correct": True, "comment": ""}], "overall": ""},
 }
 
@@ -245,6 +250,8 @@ class WordReply(Reply):
     spelling_suggestion: str = Field(default="", max_length=100)
     part_of_speech: str = Line
     themes: list[str] = Items
+    purpose: str = Line
+    purpose_reason: str = Paragraph
     pronunciation: str = Line
     synonyms: list[str] = Items
     forms: list[str] = Items
@@ -264,6 +271,8 @@ class LabelReply(Reply):
     term: str
     part_of_speech: str = Field(max_length=300)
     themes: list[str] = Field(max_length=50)
+    purpose: str = Line
+    purpose_reason: str = Paragraph
 
 
 class SentenceReply(Reply):
@@ -377,13 +386,15 @@ def refine(term: str, entry: dict) -> list[str]:
     return notes
 
 
-def _check_label(reply: LabelReply) -> str:
+def _check_label(task: Task, reply: LabelReply) -> str:
     kind, themes = labels.word_type(reply.part_of_speech), labels.themes(reply.themes)
     if not kind:
         return f"“{reply.part_of_speech[:40]}” is not a word type on the list"
     if not themes:
         return "no theme is on the list"
-    reply.part_of_speech, reply.themes = kind, themes
+    reply.part_of_speech, reply.themes, reply.purpose = kind, themes, labels.purpose(reply.purpose)
+    if task.row["purpose_ai"] == "waiting" and not reply.purpose:
+        return "it does not say “use” or “recognise”"
     return ""
 
 
@@ -400,6 +411,9 @@ def _check_word(task: Task, reply: WordReply) -> tuple[str, list[str]]:
     notes = refine(term, entry)
     reply.forms, reply.examples, reply.situations = entry["forms"], entry["examples"], entry["situations"]
     reply.part_of_speech, reply.themes = entry["part_of_speech"], entry["themes"]
+    reply.purpose = labels.purpose(reply.purpose)
+    if task.row["purpose_ai"] == "waiting" and not reply.purpose:
+        notes.append("It does not say “use” or “recognise”, so that will be asked again")
     if not task.row["definition"] and find_use(reply.definition, term, reply.forms):
         notes.append("The definition contains the word. It will be blanked in questions.")
     return "", notes
@@ -442,7 +456,7 @@ def _judge(task: Task, item: dict) -> Result | str:
         if task.kind == "word":
             problem, notes = _check_word(task, reply)
         elif task.kind == "label":
-            problem = _check_label(reply)
+            problem = _check_label(task, reply)
         elif not reply.explanation:
             problem = "there is no explanation"
     return problem or Result(task, reply, notes)

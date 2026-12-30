@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS words (
     collocations TEXT NOT NULL DEFAULT '[]',
     situations TEXT NOT NULL DEFAULT '[]',
     themes TEXT NOT NULL DEFAULT '[]',
+    purpose_ai TEXT NOT NULL DEFAULT '' CHECK (purpose_ai IN ('', 'waiting', 'done')),
+    purpose_why TEXT NOT NULL DEFAULT '',
     hook TEXT NOT NULL DEFAULT '',
     source TEXT NOT NULL DEFAULT '',
     note TEXT NOT NULL DEFAULT '',
@@ -142,7 +144,10 @@ class Store:
         """Bring a database from an earlier version up to date. All or nothing, and harmless to repeat."""
         conn.execute("BEGIN IMMEDIATE")
         try:
-            if "themes" not in {r["name"] for r in conn.execute("PRAGMA table_info(words)")}:
+            columns = {r["name"] for r in conn.execute("PRAGMA table_info(words)")}
+            for name in {"purpose_ai", "purpose_why"} - columns:
+                conn.execute(f"ALTER TABLE words ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
+            if "themes" not in columns:
                 conn.execute("ALTER TABLE words ADD COLUMN themes TEXT NOT NULL DEFAULT '[]'")
                 for row in conn.execute("SELECT id, part_of_speech FROM words WHERE part_of_speech <> ''").fetchall():
                     if known := word_type(row["part_of_speech"]):  # it used to be free text

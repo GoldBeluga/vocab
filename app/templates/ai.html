@@ -14,4 +14,6 @@
 <li><section class="panel"><h2>Paste the answer here</h2>
 <form method="post" action="/ai/check" class="stack" data-once="Checking…"><input type="hidden" name="back" value="{{ back }}"><textarea class="code" name="reply" rows="8" required maxlength="200000" aria-label="Answer" placeholder="{{ '{ "items": [ … ] }' }}">{{ reply }}</textarea>
 <button class="primary wide">Check the answer</button><p class="muted">You see everything before it is saved.</p></form></section></li></ol>
-{% else %}<p>Nothing is waiting. New words without a definition, type or theme, sentences you leave for AI and free writing collect here.</p><p><a class="button primary" href="/add">Add words</a></p>{% endif %}</div>{% endblock %}
+{% else %}<p>Nothing is waiting. New words without a definition, type or theme, sentences you leave for AI and free writing collect here.</p><p><a class="button primary" href="/add">Add words</a></p>{% endif %}
+{% if chosen %}<section class="panel stack"><h2>Sort the words you already have</h2><p class="muted">AI can decide between Recognise and Use for {{ chosen }} {{ 'word' if chosen == 1 else 'words' }} you sorted yourself, by the standard of the Singapore-Cambridge A-Level General Paper. You approve each one before it changes.</p>
+<form method="post" action="/ai/purposes"><button class="wide">Let AI decide for {{ 'it' if chosen == 1 else 'all of them' }}</button></form></section>{% endif %}</div>{% endblock %}

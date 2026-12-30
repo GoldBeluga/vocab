@@ -1,13 +1,15 @@
 {% extends 'base.html' %}{% block title %}Check the answer – Vocab{% endblock %}
+{% macro purpose(t, a) %}{% if t.row.purpose_ai == 'waiting' and a.purpose %}<p><span class="chip {{ 'c-use' if a.purpose == 'use' else 'c-recognise' }}">{{ 'Use' if a.purpose == 'use' else 'Recognise' }}</span> {{ a.purpose_reason }}</p>{% endif %}{% endmacro %}
 {% block main %}<div class="narrow"><h1>{{ outcome.good|length }} ready to save</h1>
 <p class="muted">AI makes mistakes. Untick anything that looks wrong. Your own text is never overwritten.</p>
 <form method="post" action="/ai/apply" class="stack" data-once="Saving…"><input type="hidden" name="back" value="{{ back }}"><input type="hidden" name="sentence" value="{{ sentence }}"><textarea name="reply" hidden>{{ reply }}</textarea>
 <ul class="found">{% for r in outcome.good %}{% set t, a = r.task, r.reply %}<li><input type="checkbox" name="accept" value="{{ t.id }}" id="{{ t.id }}" checked><label for="{{ t.id }}">
 {% if t.kind == 'word' %}<strong>{{ t.row.term }}</strong>{% if a.spelling_suggestion %}<p>Did you mean “{{ a.spelling_suggestion }}”? You decide on the word’s page.</p>{% else %}
 {% if t.row.definition %}<p>{{ t.row.definition }} <span class="muted">(yours, kept)</span></p>{% else %}<p>{{ a.definition }}</p>{% endif %}
+{{ purpose(t, a) }}
 {% if not t.row.examples %}{% for e in a.examples %}<p class="muted">{{ e }}</p>{% endfor %}{% endif %}
 <dl class="extras">{% for name, title in [('key_ideas', 'Key ideas'), ('forms', 'Forms'), ('synonyms', 'Synonyms'), ('collocations', 'Goes with'), ('situations', 'Write about'), ('part_of_speech', 'Type'), ('themes', 'Themes'), ('pronunciation', 'Sound'), ('hook', 'Hook')] if a[name] and not t.row[name] %}<div><dt>{{ title }}</dt><dd>{{ a[name] if a[name] is string else a[name]|join(' · ') }}</dd></div>{% endfor %}</dl>{% endif %}
-{% elif t.kind == 'label' %}<strong>{{ t.row.term }}</strong><p>{{ t.row.part_of_speech or a.part_of_speech }} · {{ (t.row.themes or a.themes)|join(' · ') }}</p>
+{% elif t.kind == 'label' %}<strong>{{ t.row.term }}</strong><p>{{ t.row.part_of_speech or a.part_of_speech }} · {{ (t.row.themes or a.themes)|join(' · ') }}</p>{{ purpose(t, a) }}
 {% elif t.kind == 'sentence' %}<strong>{{ t.row.term }}: {{ 'passed' if a.passed else 'not yet' }}</strong><p>{{ t.row.text }}</p><p class="muted">{{ a.main_issue }} {{ a.explanation }}</p>
 {% else %}<strong>Free writing, {{ t.row.day }}</strong>{% for u in a.uses %}<p>{{ u.term }}: {{ 'used correctly' if u.correct else 'not quite' }}. <span class="muted">{{ u.comment }}</span></p>{% endfor %}<p class="muted">{{ a.overall }}</p>{% endif %}
 {% for note in r.notes %}<p class="muted">{{ note }}</p>{% endfor %}</label></li>{% endfor %}</ul>

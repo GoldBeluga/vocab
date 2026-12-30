@@ -1,4 +1,4 @@
-"""Word types and themes: fixed lists, so that the catalogue can be filtered by them."""
+"""Word types and themes: fixed lists, so that the catalogue can be filtered by them. Also the standard for Recognise or Use."""
 import re
 
 TYPES = ["noun", "verb", "phrasal verb", "adjective", "adverb", "idiom", "phrase", "proverb", "preposition", "conjunction",
@@ -16,6 +16,23 @@ ALIASES = {
 THEME_ALIASES = {"technology": "technical", "medicine": "health", "medical": "health", "economics": "business", "finance": "business", "legal": "law",
                  "political": "politics", "scientific": "science", "literature": "arts and literature", "arts": "arts and literature",
                  "philosophy": "philosophy and religion", "religion": "philosophy and religion", "emotions": "people and feelings"}
+
+
+# Quotations and topics are from the 2026 syllabus: https://www.seab.gov.sg/gce-a-level/a-level-syllabuses-examined-for-school-candidates-2026/
+PURPOSE_STANDARD = (
+    'Judge by the standard of the Singapore-Cambridge GCE A-Level H1 General Paper (syllabus 8881), which asks candidates to "use and demonstrate '
+    'understanding of a range of vocabulary". Answer "use" if a candidate aiming for the top language band ("sophisticated and wide in range, with '
+    'nuanced and convincing language", used appropriately) should be able to write it accurately from memory in a formal discursive essay on society and culture, economics, '
+    'politics, the arts and humanities, science and technology or the environment: it is precise, in a suitable register, and useful across many '
+    'questions. Answer "recognise" if understanding it in a reading passage is enough: it is rare, literary, dated, informal, narrowly technical, or '
+    'a plainer word would serve an essay as well. If in doubt, answer "recognise", because only a few words can be taken to full mastery.'
+)
+
+
+def purpose(text: str) -> str:
+    """'use', 'recognise' or, if it is neither, ''."""
+    word = _plain(text)
+    return "use" if word in ("use", "internalise", "internalize") else "recognise" if word in ("recognise", "recognize") else ""
 
 
 def _plain(text: str) -> str:

@@ -20,7 +20,7 @@ Open <http://localhost:8000>. Every setting is optional, but do set `TIMEZONE` i
 
 ## Use it
 
-1. **Add words**, one at a time or as a list, and choose a purpose for them.
+1. **Add words**, one at a time or as a list, and choose what they are for, or let AI decide.
 2. **Give them definitions.** Write them yourself or use AI (see below). You do not have to do this first: when you study, the app asks for a missing one as it comes up.
 3. **Study** what Today shows. Short daily sessions work best.
 
@@ -72,7 +72,9 @@ The app does not encrypt its traffic. Outside a trusted home network, use a priv
 
 ## How it works
 
-Every word has a purpose. To change it, use **Move to Use**, **Move to Recognise** or **Pause reviews** (which keeps your progress) on the word's page.
+Every word has a purpose. With **Let AI decide**, AI chooses between Recognise and Use by the standard of the [Singapore-Cambridge GCE A-Level General Paper](https://www.seab.gov.sg/gce-a-level/a-level-syllabuses-examined-for-school-candidates-2026/) (syllabus 8881): Use if a candidate aiming for the top language band should be able to write the word in an essay, Recognise if understanding it in a passage is enough. The syllabus has no word list, so this is AI's judgement. Until it has decided, you study the word as a Recognise word.
+
+To change it, use **Move to Use**, **Move to Recognise** or **Pause reviews** (which keeps your progress) on the word's page.
 
 | | Recognise | Use | Just save |
 |---|---|---|---|

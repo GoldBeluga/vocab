@@ -9,6 +9,8 @@
 <form method="post" action="/words/{{ word.id }}/spelling" class="actions"><button class="primary" name="accept" value="1">Use “{{ word.ai_message }}”</button><button name="accept" value="">Keep “{{ word.term }}”</button></form></div>
 {% elif word.ai_state == 'pending' and ai_on %}<p class="notice" data-refresh="{{ 30 if word.ai_message else 4 }}">{{ word.ai_message or 'Looking it up… this page updates itself.' }}{{ ' It will be tried again by itself.' if word.ai_message }}</p>
 {% elif word.ai_message %}<p class="notice">{{ word.ai_message }}</p>{% endif %}
+{% if word.purpose_ai == 'waiting' %}<p class="notice">AI has yet to decide whether this is a Recognise or a Use word. Until then you study it as a {{ 'Use' if word.track == 'use' else 'Recognise' }} word.{% if not ai_on %} <a href="/ai">Ask AI</a>{% endif %}</p>
+{% elif word.purpose_ai == 'done' %}<p class="notice">AI chose {{ 'Use' if word.track == 'use' else 'Recognise' }}{{ ': ' ~ word.purpose_why if word.purpose_why else '.' }}</p>{% endif %}
 <div class="columns">
 <div class="entry">
 {% if word.definition %}{{ m.entry(word) }}{% else %}<p>No definition yet. Study will ask you for one.{% if not ai_on %} <a href="/ai">Ask AI for one</a> or add your own.{% endif %}</p>{% endif %}
@@ -16,6 +18,7 @@
 <a class="button" href="/words/{{ word.id }}/edit">Edit</a>
 {% if ai_on and word.ai_state != 'pending' %}<form method="post" action="/words/{{ word.id }}/describe"><button>Fill gaps with AI</button></form>{% endif %}
 <form method="post" action="/words/{{ word.id }}/track"><input type="hidden" name="track" value="{{ 'recognise' if word.track == 'use' else 'use' }}"><button>Move to {{ 'Recognise' if word.track == 'use' else 'Use' }}</button></form>
+{% if not word.purpose_ai and word.status != 'saved' %}<form method="post" action="/words/{{ word.id }}/purpose"><button>Let AI decide</button></form>{% endif %}
 <form method="post" action="/words/{{ word.id }}/status"><input type="hidden" name="status" value="{{ 'queued' if word.status == 'saved' else 'saved' }}"><button>{{ 'Study this word' if word.status == 'saved' else 'Pause reviews' }}</button></form>
 </div>
 {% if sentences %}<h2>Your sentences</h2><ul class="log">{% for s in sentences %}<li><a href="/sentence/result/{{ s.id }}">{{ s.text }}</a><span class="muted">{{ s.day }} · {{ 'not checked' if s.passed is none else 'passed' if s.passed else 'not passed' }}</span></li>{% endfor %}</ul>{% endif %}

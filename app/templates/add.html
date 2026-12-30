@@ -1,7 +1,8 @@
 {% extends 'base.html' %}{% block title %}Add words – Vocab{% endblock %}
 {% macro goals(value) %}
 <fieldset class="goals"><legend>What is it for?</legend>
-<label class="goal g-recognise"><input type="radio" name="goal" value="recognise" {{ 'checked' if value not in ('use', 'saved') }}><strong>Recognise</strong><span>Understand it when reading</span></label>
+<label class="goal g-ai"><input type="radio" name="goal" value="ai" {{ 'checked' if value not in ('recognise', 'use', 'saved') }}><strong>Let AI decide</strong><span>Recognise or Use, by the standard of the Singapore-Cambridge A-Level General Paper</span></label>
+<label class="goal g-recognise"><input type="radio" name="goal" value="recognise" {{ 'checked' if value == 'recognise' }}><strong>Recognise</strong><span>Understand it when reading</span></label>
 <label class="goal g-use"><input type="radio" name="goal" value="use" {{ 'checked' if value == 'use' }}><strong>Use</strong><span>Write and say it yourself</span></label>
 <label class="goal g-saved"><input type="radio" name="goal" value="saved" {{ 'checked' if value == 'saved' }}><strong>Just save</strong><span>On record, no reviews</span></label>
 </fieldset>{% endmacro %}
