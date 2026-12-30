@@ -497,7 +497,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                 return page(request, "sentence.html", word=item[1], cue=hide(item[1]["definition"], item[1]["term"], item[1]["forms"]), situation=study.next_situation(db, item[1]), due=due, extra=False)
             _, card, word = item
             hint = "That fits, but it is not the word you are learning here. Try again." if request.query_params.get("synonym") else ""
-            return page(request, "card.html", card=card, word=word, ask=study.question(card, word), shown=fingerprint(card, word), due=due, hint=hint)
+            return page(request, "card.html", card=card, word=word, ask=study.question(card, word), shown=fingerprint(card, word), due=due, hint=hint,
+                        check=exchange.recall_prompt(word) if card["direction"] == "meaning" else "", slot=exchange.ANSWER)
 
     @app.post("/study/new/{word_id}")
     def introduce(word_id: int, action: Text = "learn"):
@@ -584,6 +585,9 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                         study.judge_sentence(db, today, sentence_id, check.passed, "ai")
         return go(f"/sentence/result/{sentence_id}")
 
+    def one_sentence(tasks: dict, sentence_id: int) -> dict:
+        return {"sentence": [t for t in tasks["sentence"] if t.key == sentence_id]}
+
     def sentence_or_404(db, sentence_id: int) -> dict:
         row = db.execute("SELECT * FROM sentences WHERE id = ?", (sentence_id,)).fetchone()
         if not row:
@@ -594,7 +598,9 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
     def sentence_result(request: Request, sentence_id: int):
         with store.tx() as db:
             sentence = sentence_or_404(db, sentence_id)
-            return page(request, "sentence_result.html", s=sentence, word=word_or_404(db, sentence["word_id"]))
+            tasks = one_sentence(exchange.collect(db), sentence_id)
+            return page(request, "sentence_result.html", s=sentence, word=word_or_404(db, sentence["word_id"]),
+                        prompt=exchange.prompt(tasks["sentence"]) if tasks["sentence"] else "")
 
     @app.post("/sentence/result/{sentence_id}/judge")
     def judge(sentence_id: int, checks: Annotated[list[str], Form()] = [], overrule: Text = ""):
@@ -634,10 +640,13 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
             return page(request, "write.html", current=current, past=past, ready=bool(study.writing_targets(db, config.today(), 1)))
 
     @app.post("/write/new")
-    def new_writing():
+    def new_writing(swap: Text = ""):
+        """Set an essay question. swap replaces the open one, and keeps what was typed."""
         with store.tx() as db:
-            if db.execute("SELECT 1 FROM writings WHERE state <> 'done'").fetchone():
+            current = db.execute("SELECT * FROM writings WHERE state <> 'done' ORDER BY id DESC LIMIT 1").fetchone()
+            if current and not (swap and current["state"] == "open"):
                 return go("/write")
+            seen = {r["prompt"] for r in db.execute("SELECT prompt FROM writings")}
             targets = study.writing_targets(db, config.today())
             number = db.execute("SELECT COUNT(*) FROM writings").fetchone()[0]
         prompt = ""
@@ -648,8 +657,16 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                     prompt = ""  # it gave a word away
             except AIError:
                 pass
-        prompt = prompt or study.GENERIC_PROMPTS[number % len(study.GENERIC_PROMPTS)]
+        if not prompt:
+            questions = study.ESSAY_QUESTIONS
+            if current and current["prompt"] in questions:
+                number = questions.index(current["prompt"]) + 1  # so that swapping walks through the list
+            ordered = [questions[(number + i) % len(questions)] for i in range(len(questions))]
+            prompt = next((q for q in ordered if q not in seen), ordered[0])
         with store.tx() as db:
+            if current:
+                db.execute("UPDATE writings SET prompt = ? WHERE id = ? AND state = 'open'", (prompt, current["id"]))
+                return go("/write")
             if not db.execute("SELECT 1 FROM writings WHERE state <> 'done'").fetchone():
                 db.execute("INSERT INTO writings (day, prompt) VALUES (?, ?)", (config.today().isoformat(), prompt))
         return go("/write")
@@ -745,17 +762,17 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
         return Response(exchange.prompt(batch), media_type="text/markdown; charset=utf-8", headers={"Content-Disposition": "attachment; filename=PROMPT.md"})
 
     @app.post("/ai/check")
-    def check_reply(request: Request, reply: Pasted = ""):
-        """Show what would be saved. Writes nothing."""
+    def check_reply(request: Request, reply: Pasted = "", sentence: Annotated[int, Form()] = 0):
+        """Show what would be saved. Writes nothing. sentence: asked from that sentence's own page."""
         with store.tx() as db:
             tasks = exchange.collect(db)
-        outcome = exchange.read(reply, tasks)
+        outcome = exchange.read(reply, one_sentence(tasks, sentence) if sentence else tasks)
         if not outcome.good:
             return show_ai(request, tasks, 400, reply, outcome)
-        return page(request, "ai_preview.html", outcome=outcome, reply=reply)
+        return page(request, "ai_preview.html", outcome=outcome, reply=reply, sentence=sentence)
 
     @app.post("/ai/apply")
-    def apply_reply(reply: Pasted = "", accept: Annotated[list[str], Form()] = []):
+    def apply_reply(reply: Pasted = "", accept: Annotated[list[str], Form()] = [], sentence: Annotated[int, Form()] = 0):
         """Checked again from the start: the preview page is no proof of anything. All or nothing."""
         today, saved = config.today(), 0
         with store.tx() as db:
@@ -778,6 +795,8 @@ def create_app(config: Config | None = None, ai=None, background: bool = True) -
                 saved += 1
             left = sum(map(len, exchange.collect(db).values()))
         missed = len(set(accept)) - saved
+        if sentence and saved:
+            return go(f"/sentence/result/{sentence}")
         if not accept:
             return go("/ai", "Nothing was saved: no item was ticked.")
         return go("/ai", f"{saved} saved." + (f" {missed} not saved: changed meanwhile, or saved already." if missed else "") + (f" {left} still waiting." if left else ""))

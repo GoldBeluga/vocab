@@ -23,6 +23,7 @@ if (reveal) {
     $("#back").hidden = false;
     reveal.hidden = true;
     if (answer.typed) answer.typed.readOnly = true;
+    $("#ask-ai").hidden = !answer.typed || !answer.typed.value.trim();
     update();
     // Not the button: a second Enter must not mark the answer as right.
     (ideas[0] || $("#back")).focus();
@@ -71,9 +72,12 @@ if ("speechSynthesis" in window) document.querySelectorAll(".speak").forEach((bu
 
 document.querySelectorAll("[data-copy]").forEach((button) => button.addEventListener("click", async () => {
   const box = document.getElementById(button.dataset.copy);
+  // As JSON, and without backticks, the answer cannot break out of its block in the prompt.
+  if (button.dataset.slot) box.value = box.value.replace(button.dataset.slot, () => JSON.stringify(answer.typed.value.trim()).replaceAll("`", "\\u0060"));
   let copied = false;
   try { await navigator.clipboard.writeText(box.value); copied = true; } catch {
     // Clipboard access needs HTTPS or localhost. Elsewhere, fall back to the older way.
+    box.hidden = false; // also lets it be copied by hand if this fails too
     box.focus(); box.select();
     copied = document.execCommand("copy");
   }

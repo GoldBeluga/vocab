@@ -36,13 +36,32 @@ GENERIC_SITUATIONS = [
     "A message to a friend explaining why you changed your mind.",
     "A place you know, described to someone who has never been there.",
 ]
-GENERIC_PROMPTS = [
-    "Describe a disagreement you have seen or been part of. What did each side want, and how did it end?",
-    "Write about something you used to believe and no longer do. What changed?",
-    "Explain a problem at work or in your town to someone who can fix it, and say what you would do.",
-    "Describe someone you admire without saying that you admire them.",
-    "Review something you recently read, watched or used. Be fair but honest.",
-    "Write about a plan that did not go as expected, and what you learned.",
+# Free writing is always a discursive essay: an open question with a case on each side.
+ESSAY_QUESTIONS = [
+    "Should voting be compulsory?",
+    "Is remote work good for society as a whole?",
+    "Should university education be free for everyone?",
+    "Do social media companies have a duty to remove false information?",
+    "Is economic growth compatible with protecting the environment?",
+    "Should schools ban smartphones altogether?",
+    "Is it ever right to break the law for a moral cause?",
+    "Should cities restrict private cars in their centres?",
+    "Does tourism do more good than harm to the places it reaches?",
+    "Should governments tax unhealthy food?",
+    "Is privacy worth giving up for greater safety?",
+    "Do museums have an obligation to return objects taken from other countries?",
+    "Should artificial intelligence be used to mark students' work?",
+    "Is competition better than cooperation at bringing out the best in people?",
+    "Should the retirement age rise as people live longer?",
+    "Does wealth bring a duty to give?",
+    "Is it better to preserve old buildings or to replace them with better ones?",
+    "Should public funds support the arts?",
+    "Has technology made us worse at talking to each other?",
+    "Should wild animals ever be kept in captivity?",
+    "Is a shorter working week realistic?",
+    "Should news be free to read?",
+    "Is tradition a good reason to keep doing something?",
+    "Can boycotts by consumers really change how companies behave?",
 ]
 
 

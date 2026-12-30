@@ -15,7 +15,8 @@
   {{ m.heading(word) }}
   {% if ask.example %}<p class="cue">{{ ask.example|highlight }}</p>{% endif %}
 </div><div class="sheet stack">
-  {% if ask.type_it %}<label>What does it mean? <textarea name="typed" rows="2" autofocus maxlength="2000"></textarea></label>{% else %}<p class="think">Say the meaning to yourself first.</p>{% endif %}
+  {% if ask.type_it %}<label>What does it mean? <textarea name="typed" rows="2" autofocus maxlength="2000"></textarea></label>{% else %}<p class="think">Say the meaning to yourself first.</p>
+  <details class="type"><summary>Type it instead, so AI can check it</summary><textarea name="typed" rows="2" maxlength="2000" aria-label="What does it mean?"></textarea></details>{% endif %}
   <button type="button" class="primary wide" id="reveal" {{ 'autofocus' if not ask.type_it }}>Show meaning</button>
   <div id="back" class="stack" tabindex="-1" hidden>
     <p class="definition">{{ word.definition }}</p>
@@ -24,6 +25,10 @@
     {% if word.track == 'use' and word.key_ideas %}
     <fieldset class="ideas"><legend>Tick what your answer included</legend>{% for idea in word.key_ideas %}<label class="check"><input type="checkbox" class="idea"> {{ idea }}</label>{% endfor %}</fieldset>
     <input type="hidden" name="ideas" value="0">{% endif %}
+    <div id="ask-ai" class="fact stack" hidden><h3>Not sure? Let AI check your answer</h3>
+    <button type="button" class="wide" data-copy="recall-prompt" data-slot="{{ slot }}">Copy prompt</button>
+    <p class="muted">Paste it into Claude or ChatGPT. It tells you which button to press here.</p>
+    <textarea class="code" id="recall-prompt" rows="6" readonly hidden aria-label="Prompt">{{ check }}</textarea></div>
     <div class="actions fill"><button name="result" value="right" class="primary" id="right" data-key="1">I had it <kbd>1</kbd></button><button name="result" value="wrong" id="wrong" data-key="2">I missed it <kbd>2</kbd></button></div>
     <p class="muted">Be strict: vague counts as missed.</p>
   </div></div>

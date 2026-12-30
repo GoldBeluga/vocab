@@ -338,3 +338,21 @@ def test_situation_counts_when_judging_yourself(client):
 def test_json_export_has_settings_but_no_secret(client):
     data = client.get("/export.json").json()
     assert data["settings"]["new_use"] == 1 and "secret" not in str(data)
+
+
+def test_essay_questions(client):
+    client.post("/write/new")
+    first = rows(client, "SELECT * FROM writings")[0]["prompt"]
+    assert "discursive essay" in client.get("/write").text and first.endswith("?")
+    seen = {first}
+    for _ in range(5):
+        client.post("/write/new", data={"swap": "1"})
+        open_now = rows(client, "SELECT * FROM writings")
+        assert len(open_now) == 1
+        seen.add(open_now[0]["prompt"])
+    assert len(seen) == 6
+    client.post("/write/new")  # without swap, the open question stays
+    assert rows(client, "SELECT prompt FROM writings")[0]["prompt"] == open_now[0]["prompt"]
+    client.post("/write/1", data={"text": "On the one hand."})
+    client.post("/write/new", data={"swap": "1"})
+    assert rows(client, "SELECT text FROM writings WHERE id = 1") == [{"text": "On the one hand."}]

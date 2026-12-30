@@ -51,7 +51,7 @@ class SentenceCheck(BaseModel):
 
 
 class WritingPrompt(BaseModel):
-    prompt: str = Field(description="A writing task of one or two sentences")
+    prompt: str = Field(description="One open question for a discursive essay")
 
 
 class WordUse(BaseModel):
@@ -62,7 +62,7 @@ class WordUse(BaseModel):
 
 class WritingCheck(BaseModel):
     uses: list[WordUse]
-    overall: str = Field(description="Two or three sentences: one real strength if there is one, and the most useful improvement")
+    overall: str = Field(description="Two or three sentences: one real strength if there is one, and the most useful improvement. The text should be a discursive essay, so say if it does not weigh both sides or reach a conclusion")
 
 
 EDITOR = (
@@ -149,8 +149,8 @@ class AI:
 
     def writing_prompt(self, words: list[dict]) -> str:
         return self._ask(EDITOR, {
-            "task": "Set a short personal writing task (about 100-150 words) in which these target words would fit "
-                    "naturally. Do not name, hint at or define any of them: the point is to see which ones the learner reaches for.",
+            "task": "Set a question for a short discursive essay (about 150-250 words): an open issue with a reasonable case on each "
+                    "side, in one sentence, never a personal story or a description. These target words should fit the topic naturally. Do not name, hint at or define any of them: the point is to see which ones the learner reaches for.",
             "targets": [{"term": w["term"], "sense": w["definition"]} for w in words],
         }, WritingPrompt, "low").prompt
 

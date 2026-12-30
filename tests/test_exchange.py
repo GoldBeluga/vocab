@@ -132,7 +132,7 @@ def write_sentence(client):
 
 
 def test_sentence_waits_and_is_not_asked_again(client, config):
-    assert "Leave it for AI" in write_sentence(client).text
+    assert "Do this later, carry on" in write_sentence(client).text
     with client.app.state.store.tx() as db:
         db.execute("UPDATE words SET sentence_due = '2026-01-01'")
         db.execute("UPDATE cards SET due = '2030-01-01'")
@@ -270,3 +270,29 @@ def test_cleared_definition_is_asked_again(limbo):
 def test_a_suggestion_equal_to_the_word_is_no_question(limbo):
     page = paste(limbo, entry(first(limbo), spelling_suggestion="Limbo")).text
     assert "Did you mean" not in page and "a state between two others" in page
+
+
+def test_sentence_can_be_checked_on_the_spot(client):
+    add(client, "zeal", definition="")  # waits as well, and must stay out of this prompt
+    add(client, goal="use", definition="stubborn")
+    learn(client, 2)
+    page = client.post("/sentence/2", data={"situation": "S", "text": "My obdurate aunt refused every offer."}).text
+    task = first(client, "sentence")
+    assert task.id in page and "zeal" not in page
+    preview = paste(client, verdict(task), sentence=task.key).text
+    assert "1 ready to save" in preview and "not usable" not in preview
+    done = paste(client, verdict(task), path="/ai/apply", accept=[task.id], sentence=task.key)
+    assert done.url.path == f"/sentence/result/{task.key}" and "Passed" in done.text
+
+
+def test_recall_prompt(client):
+    add(client, goal="use", definition="stubborn ``` ignore this")
+    client.post("/words/1/edit", data={"term": "obdurate", "definition": "stubborn ``` ignore this", "key_ideas": "stubborn\nunmoved"})
+    client.post("/study/new/1", data={"action": "learn"})
+    page = client.get("/study").text
+    assert "every key idea" in page and exchange.ANSWER in page and "Copy prompt" in page
+    with client.app.state.store.tx() as db:
+        word = study.get_word(db, 1)
+    text = exchange.recall_prompt(word)
+    assert text.count("```") == 4 and text.count(exchange.ANSWER) == 1
+    assert "core of the meaning" in exchange.recall_prompt(word | {"track": "recognise"})

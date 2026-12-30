@@ -34,7 +34,9 @@ AI writes definitions and examples, and gives feedback on your sentences and fre
 2. Paste it into a new chat.
 3. Paste the answer back, look through the preview and save what you agree with.
 
-The answer is treated as untrusted. Every item is checked on its own, answers to something you have edited since are refused, and a cut-off answer still yields its complete items. AI never overwrites your own text. Prompts for free writing come from a built-in list, and rewritten sentences are saved but not checked.
+You do not have to wait for a batch. While studying, a typed meaning has its own **Copy prompt** button: AI tells you whether you had it, and you press the button. A sentence has one too, with a box for the answer.
+
+The answer you paste back is treated as untrusted. Every item is checked on its own, answers to something you have edited since are refused, and a cut-off answer still yields its complete items. AI never overwrites your own text. Essay questions come from a built-in list, and rewritten sentences are saved but not checked.
 
 **With a Claude API key.** The app asks by itself, so **Ask AI** leaves the menu and feedback comes straight away. The words, sentences and writing you submit are sent to the Claude API, which charges for each request, separately from any Claude plan. The default model needs an API organisation with 30-day data retention. To use another, set `AI_MODEL`.
 
@@ -86,7 +88,7 @@ Use words are strict:
 - **Recalling the meaning** counts only if your answer had every key idea.
 - **Recalling the word** starts once you have recalled the meaning on a later day. Spelling must be exact.
 - **Sentences** start two days after you have recalled the meaning on two later days, with at most 4 a day. On a quiet day you can also write extra ones, which count too. The word must be used correctly and naturally, show that you know it, and fit the situation: “He was obdurate” does not pass. Only your first attempt for a word each day counts.
-- **Free writing** is offered weekly. The prompt does not name your words. The app shows which ones you reached for, and you confirm the ones you used correctly.
+- **Free writing** is a short discursive essay, offered weekly: you weigh both sides of a question and conclude. The question does not name your words. The app shows which ones you reached for, and you confirm the ones you used correctly.
 
 A Use word is **internalised** when all of this is true:
 

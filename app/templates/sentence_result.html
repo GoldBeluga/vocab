@@ -5,7 +5,13 @@
 {% set f = s.feedback %}
 {% if s.passed is none %}
   {% if f.error %}<p class="notice">{{ f.error }} Judge it yourself this time.</p>{% endif %}
-  {% if not ai_on %}<a class="button primary wide" href="/study">Leave it for AI, carry on</a><p class="muted">It joins the next prompt under Ask AI.</p>{% endif %}
+  {% if not ai_on and prompt %}<div class="stack"><h2>Let AI check it</h2>
+  <button type="button" class="primary wide" data-copy="prompt">Copy prompt</button>
+  <textarea class="code" id="prompt" rows="6" readonly hidden aria-label="Prompt">{{ prompt }}</textarea>
+  <form method="post" action="/ai/check" class="stack" data-once="Checking…"><input type="hidden" name="sentence" value="{{ s.id }}">
+  <label>Paste the answer here <small>From Claude or ChatGPT</small><textarea class="code" name="reply" rows="4" required maxlength="200000"></textarea></label>
+  <button class="wide">Check the answer</button></form>
+  <a class="button wide" href="/study">Do this later, carry on</a><p class="muted">It then joins the next prompt under Ask AI.</p></div>{% endif %}
   <h2>{{ 'Compare it with these' if ai_on else 'Or judge it yourself now' }}</h2><p class="definition"><strong>{{ word.term }}</strong>: {{ word.definition }}</p>
   <ul>{% for e in word.examples %}<li>{{ e|highlight }}</li>{% endfor %}</ul>
   <form method="post" action="/sentence/result/{{ s.id }}/judge" class="stack"><fieldset><legend>Tick only what you are sure of</legend>
